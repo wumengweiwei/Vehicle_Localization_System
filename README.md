@@ -61,7 +61,14 @@ mysql -u root -p < database/init.sql
 
 ## 模型权重
 
-公开仓库默认不提交 `.pt` 和 `.onnx` 权重文件。请将模型权重放入 `weights/` 目录，常用文件名如下：
+仓库通过 Git LFS 管理 `.pt` 和 `.onnx` 权重文件。克隆项目后请确保已安装 Git LFS：
+
+```powershell
+git lfs install
+git lfs pull
+```
+
+权重文件位于 `weights/` 目录，常用文件名如下：
 
 ```text
 weights/YOLOv26best.pt
@@ -69,7 +76,7 @@ weights/yolopv2.onnx
 weights/toy_car.pt
 ```
 
-`download_yolopv2.py` 可用于下载 YOLOPv2 ONNX 模型；自训练 YOLO 权重请从自己的训练输出或发布附件中复制。
+如果 LFS 下载失败，可运行 `download_yolopv2.py` 单独下载 YOLOPv2 ONNX 模型。
 
 ## 项目结构
 
@@ -83,13 +90,13 @@ database/              数据模型与数据库初始化 SQL
 routes/                页面和接口路由
 templates/             前端页面模板
 static/                静态资源
-weights/               模型配置文件；权重文件需自行放置
+weights/               模型配置文件与权重文件
 ```
 
 ## 开源发布提醒
 
 - 不要提交 `.env`、虚拟环境、缓存、运行日志和用户上传文件。
 - 论文、答辩材料和包含个人信息的文档不纳入公开仓库。
-- 大模型权重不直接纳入公开仓库，请使用 Release 附件、网盘或 Git LFS 单独分发。
+- 大模型权重通过 Git LFS 分发。
 - 如果要公开真实数据库内容，请先脱敏检测日志、媒体路径和账号数据。
 - 项目尚未指定开源许可证，发布前建议补充 `LICENSE` 文件。
