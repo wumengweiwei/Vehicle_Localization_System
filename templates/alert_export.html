@@ -1,0 +1,240 @@
+{% extends "base.html" %}
+
+{% block title %}报警数据导出{% endblock %}
+{% block breadcrumb %}数据查询 / 报警数据导出{% endblock %}
+{% block page_title %}报警数据导出{% endblock %}
+{% block page_subtitle %}筛选并导出历史报警记录，支持 CSV 格式下载。{% endblock %}
+
+{% block content %}
+<!-- 筛选条件 -->
+<div class="tech-card" style="margin-bottom: 24px;">
+    <h3><i class="fa-solid fa-filter"></i> 导出条件筛选</h3>
+    <div style="display: flex; gap: 16px; align-items: flex-end; margin-top: 16px; flex-wrap: wrap;">
+        <div style="flex: 1; min-width: 160px;">
+            <label class="text-muted" style="font-size: 0.85rem; display: block; margin-bottom: 8px;">开始日期</label>
+            <input type="date" class="input-field" id="startDate">
+        </div>
+        <div style="flex: 1; min-width: 160px;">
+            <label class="text-muted" style="font-size: 0.85rem; display: block; margin-bottom: 8px;">结束日期</label>
+            <input type="date" class="input-field" id="endDate">
+        </div>
+        <div style="flex: 1; min-width: 160px;">
+            <label class="text-muted" style="font-size: 0.85rem; display: block; margin-bottom: 8px;">报警类型</label>
+            <select class="input-field" id="alertType">
+                <option value="all">全部记录</option>
+                <option value="warning" selected>仅报警记录</option>
+                <option value="safe">仅安全记录</option>
+            </select>
+        </div>
+        <div style="flex: 1; min-width: 160px;">
+            <label class="text-muted" style="font-size: 0.85rem; display: block; margin-bottom: 8px;">目标分类</label>
+            <select class="input-field" id="classFilter">
+                <option value="all">全类别</option>
+                <option value="car">Car (小型轿车)</option>
+                <option value="truck">Truck (货车)</option>
+                <option value="bus">Bus (客车)</option>
+                <option value="person">Person (行人)</option>
+            </select>
+        </div>
+        <button class="btn btn-primary" onclick="previewData()">
+            <i class="fa-solid fa-eye"></i> 预览数据
+        </button>
+    </div>
+</div>
+
+<!-- 预览统计 -->
+<div class="tech-card" style="margin-bottom: 24px;">
+    <div style="display: flex; justify-content: space-between; align-items: center;">
+        <h3><i class="fa-solid fa-chart-bar"></i> 数据预览</h3>
+        <div style="display: flex; gap: 12px;">
+            <button class="btn btn-primary" onclick="exportCSV()"
+                style="background: rgba(16, 185, 129, 0.15); color: var(--success); border-color: var(--success);">
+                <i class="fa-solid fa-file-csv"></i> 导出 CSV
+            </button>
+        </div>
+    </div>
+
+    <!-- 统计概览 -->
+    <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 20px; margin-bottom: 24px;" id="statsGrid">
+        <div style="background: rgba(14, 165, 233, 0.08); border: 1px solid rgba(14, 165, 233, 0.2); border-radius: 8px; padding: 16px; text-align: center;">
+            <div style="font-size: 2rem; font-weight: 700; color: var(--primary-color);" id="statTotal">-</div>
+            <div class="text-muted" style="font-size: 0.85rem; margin-top: 4px;">总记录数</div>
+        </div>
+        <div style="background: rgba(244, 63, 94, 0.08); border: 1px solid rgba(244, 63, 94, 0.2); border-radius: 8px; padding: 16px; text-align: center;">
+            <div style="font-size: 2rem; font-weight: 700; color: var(--danger);" id="statWarning">-</div>
+            <div class="text-muted" style="font-size: 0.85rem; margin-top: 4px;">报警次数</div>
+        </div>
+        <div style="background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.2); border-radius: 8px; padding: 16px; text-align: center;">
+            <div style="font-size: 2rem; font-weight: 700; color: var(--success);" id="statSafe">-</div>
+            <div class="text-muted" style="font-size: 0.85rem; margin-top: 4px;">安全次数</div>
+        </div>
+        <div style="background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.2); border-radius: 8px; padding: 16px; text-align: center;">
+            <div style="font-size: 2rem; font-weight: 700; color: var(--warning);" id="statRate">-</div>
+            <div class="text-muted" style="font-size: 0.85rem; margin-top: 4px;">报警占比</div>
+        </div>
+    </div>
+
+    <!-- 数据预览表格 -->
+    <div style="overflow-x: auto; max-height: 450px; overflow-y: auto;">
+        <table style="width: 100%; border-collapse: collapse; text-align: left; white-space: nowrap;">
+            <thead>
+                <tr style="border-bottom: 1px solid var(--border-strong); color: var(--text-main); font-size: 0.85rem; position: sticky; top: 0; background: var(--bg-card); z-index: 1;">
+                    <th style="padding: 12px 16px; text-transform: uppercase;">序号</th>
+                    <th style="padding: 12px 16px; text-transform: uppercase;">时间</th>
+                    <th style="padding: 12px 16px; text-transform: uppercase;">来源</th>
+                    <th style="padding: 12px 16px; text-transform: uppercase;">分类</th>
+                    <th style="padding: 12px 16px; text-transform: uppercase;">置信度</th>
+                    <th style="padding: 12px 16px; text-transform: uppercase;">距离Z (m)</th>
+                    <th style="padding: 12px 16px; text-transform: uppercase;">横向X (m)</th>
+                    <th style="padding: 12px 16px; text-transform: uppercase;">状态</th>
+                </tr>
+            </thead>
+            <tbody id="previewTableBody" style="font-family: monospace; font-size: 0.85rem;">
+                <tr>
+                    <td colspan="8" style="padding: 40px; text-align: center; color: var(--text-muted);">
+                        <i class="fa-solid fa-hand-pointer" style="font-size: 1.5rem; display: block; margin-bottom: 8px;"></i>
+                        点击上方"预览数据"按钮加载记录
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- 分页 -->
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 20px;">
+        <span class="text-muted" style="font-size: 0.85rem;" id="paginationInfo">等待查询...</span>
+        <div style="display: flex; gap: 8px;" id="paginationControls"></div>
+    </div>
+</div>
+
+<!-- 导出说明 -->
+<div class="tech-card">
+    <h3><i class="fa-solid fa-circle-info"></i> 使用说明</h3>
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 16px;">
+        <div>
+            <h4 style="color: var(--primary-color); font-size: 0.95rem; margin-bottom: 8px;">
+                <i class="fa-solid fa-file-csv"></i> CSV 导出
+            </h4>
+            <ul style="color: var(--text-muted); font-size: 0.85rem; line-height: 2; padding-left: 18px;">
+                <li>导出字段：时间戳、来源、目标类别、置信度、纵向距离、横向距离、报警状态</li>
+                <li>文件编码：UTF-8 with BOM（兼容 Excel 中文显示）</li>
+                <li>文件名格式：alert_export_日期范围.csv</li>
+            </ul>
+        </div>
+        <div>
+            <h4 style="color: var(--warning); font-size: 0.95rem; margin-bottom: 8px;">
+                <i class="fa-solid fa-triangle-exclamation"></i> 注意事项
+            </h4>
+            <ul style="color: var(--text-muted); font-size: 0.85rem; line-height: 2; padding-left: 18px;">
+                <li>单次最大导出 10,000 条数据</li>
+                <li>日期范围过大可能导致查询较慢</li>
+                <li>建议分批次导出大量数据</li>
+            </ul>
+        </div>
+    </div>
+</div>
+
+<script>
+    let currentPage = 1;
+    let allPreviewData = [];
+
+    // 初始化默认日期
+    document.addEventListener('DOMContentLoaded', () => {
+        const today = new Date().toISOString().split('T')[0];
+        document.getElementById('endDate').value = today;
+
+        let lastWeek = new Date();
+        lastWeek.setDate(lastWeek.getDate() - 7);
+        document.getElementById('startDate').value = lastWeek.toISOString().split('T')[0];
+    });
+
+    function getFilterParams() {
+        return {
+            start_date: document.getElementById('startDate').value,
+            end_date: document.getElementById('endDate').value,
+            alert_type: document.getElementById('alertType').value,
+            filter_class: document.getElementById('classFilter').value
+        };
+    }
+
+    function previewData(page = 1) {
+        currentPage = page;
+        const params = getFilterParams();
+        const tbody = document.getElementById('previewTableBody');
+        tbody.innerHTML = '<tr><td colspan="8" style="padding: 24px; text-align: center; color: var(--text-muted);"><i class="fa-solid fa-spinner fa-spin"></i> 正在查询...</td></tr>';
+
+        const qs = `page=${page}&start_date=${params.start_date}&end_date=${params.end_date}&alert_type=${params.alert_type}&filter_class=${params.filter_class}`;
+
+        fetch(`/api/alert_export_data?${qs}`)
+            .then(res => res.json())
+            .then(data => {
+                // 更新统计
+                document.getElementById('statTotal').textContent = data.stats.total;
+                document.getElementById('statWarning').textContent = data.stats.warnings;
+                document.getElementById('statSafe').textContent = data.stats.safe;
+                document.getElementById('statRate').textContent = data.stats.total > 0
+                    ? (data.stats.warnings / data.stats.total * 100).toFixed(1) + '%'
+                    : '0%';
+
+                // 渲染表格
+                tbody.innerHTML = '';
+                if (!data.items || data.items.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="8" style="padding: 24px; text-align: center; color: var(--text-muted);">暂无符合条件的记录</td></tr>';
+                    return;
+                }
+
+                data.items.forEach((item, idx) => {
+                    const tr = document.createElement('tr');
+                    tr.style.borderBottom = '1px solid var(--border-light)';
+
+                    const statusHtml = item.is_warning
+                        ? `<span class="status-badge" style="background: rgba(244, 63, 94, 0.1); color: var(--danger); border-color: var(--danger);"><i class="fa-solid fa-circle-exclamation"></i> 危险</span>`
+                        : `<span class="status-badge" style="background: rgba(16, 185, 129, 0.1); color: var(--success);"><i class="fa-solid fa-check"></i> 安全</span>`;
+
+                    tr.innerHTML = `
+                        <td style="padding: 12px 16px;">${(data.current_page - 1) * 20 + idx + 1}</td>
+                        <td style="padding: 12px 16px;">${item.timestamp}</td>
+                        <td style="padding: 12px 16px; color: var(--primary-color);">${item.media}</td>
+                        <td style="padding: 12px 16px; color: ${item.is_warning ? 'var(--danger)' : 'var(--success)'};">${item.class}</td>
+                        <td style="padding: 12px 16px;">${item.conf}</td>
+                        <td style="padding: 12px 16px;">${item.z}</td>
+                        <td style="padding: 12px 16px;">${item.x}</td>
+                        <td style="padding: 12px 16px;">${statusHtml}</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+
+                // 分页
+                document.getElementById('paginationInfo').textContent =
+                    `第 ${data.current_page} 页 / 共 ${data.pages} 页（总计 ${data.stats.total} 条）`;
+
+                const controls = document.getElementById('paginationControls');
+                let btns = '';
+                btns += `<button class="btn" style="background: rgba(255,255,255,0.05); color: var(--text-muted);" ${data.current_page <= 1 ? 'disabled' : `onclick="previewData(${data.current_page - 1})"`}>< 上一页</button>`;
+
+                let sp = Math.max(1, data.current_page - 2);
+                let ep = Math.min(data.pages || 1, data.current_page + 2);
+                for (let i = sp; i <= ep; i++) {
+                    if (i === data.current_page) {
+                        btns += `<button class="btn btn-primary" style="padding: 8px 16px;">${i}</button>`;
+                    } else {
+                        btns += `<button class="btn" style="background: rgba(255,255,255,0.05); color: var(--text-muted); padding: 8px 16px;" onclick="previewData(${i})">${i}</button>`;
+                    }
+                }
+                btns += `<button class="btn" style="background: rgba(255,255,255,0.05); color: var(--text-muted);" ${data.current_page >= data.pages ? 'disabled' : `onclick="previewData(${data.current_page + 1})"`}>下一页 ></button>`;
+                controls.innerHTML = btns;
+            })
+            .catch(err => {
+                console.error(err);
+                tbody.innerHTML = '<tr><td colspan="8" style="padding: 24px; text-align: center; color: var(--danger);">查询失败，请检查网络连接</td></tr>';
+            });
+    }
+
+    function exportCSV() {
+        const params = getFilterParams();
+        const qs = `start_date=${params.start_date}&end_date=${params.end_date}&alert_type=${params.alert_type}&filter_class=${params.filter_class}`;
+        // 直接下载
+        window.location.href = `/api/alert_export_csv?${qs}`;
+    }
+</script>
+{% endblock %}

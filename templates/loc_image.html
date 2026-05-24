@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+
+{% block title %}单张图片检测{% endblock %}
+{% block breadcrumb %}图片分析 / 单张图片检测{% endblock %}
+{% block page_title %}单张图片检测{% endblock %}
+{% block page_subtitle %}上传一张本地图片，进行实体框选与坐标定位测距。{% endblock %}
+
+{% block content %}
+<div class="tech-card" style="margin-bottom: 24px;">
+    <h3><i class="fa-solid fa-cloud-arrow-up"></i> 上传图片</h3>
+    <form id="uploadForm" enctype="multipart/form-data"
+        style="display: flex; gap: 16px; align-items: center; margin-top: 16px;">
+        <div style="flex: 1;">
+            <input type="file" name="file" id="fileInput" class="input-field" accept=".jpg,.jpeg,.png">
+        </div>
+        <button type="submit" class="btn btn-primary" id="uploadBtn">
+            <i class="fa-solid fa-microchip"></i> 开始检测
+        </button>
+    </form>
+    <div id="uploadStatus" style="margin-top: 16px; font-size: 0.9em; color: var(--text-muted);"></div>
+</div>
+
+<div class="tech-card" style="display: none;" id="resultSection">
+    <h3><i class="fa-solid fa-layer-group"></i> 检测出图与雷达视图</h3>
+
+    <div style="display: flex; gap: 24px; flex-wrap: wrap; margin-top: 24px;">
+        <!-- 左侧：图像可视化 -->
+        <div style="flex: 2; min-width: 400px; position: relative;">
+            <div class="text-muted" style="margin-bottom: 8px; font-size: 0.85rem; text-transform: uppercase;">系统标注输出</div>
+            <div
+                style="border: 1px solid var(--border-strong); border-radius: 8px; overflow: hidden; background: #000; box-shadow: 0 0 20px rgba(14, 165, 233, 0.2);">
+                <img id="resultImage" src="" style="width: 100%; display: block;">
+            </div>
+        </div>
+
+        <!-- 右侧：结构化数据矩阵 -->
+        <div style="flex: 1; min-width: 300px; display: flex; flex-direction: column;">
+            <div class="text-muted" style="margin-bottom: 8px; font-size: 0.85rem; text-transform: uppercase;">检测到的坐标目标</div>
+            <div id="detectionData"
+                style="flex: 1; background: rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 16px; overflow-y: auto; font-family: 'Courier New', Courier, monospace; font-size: 0.85rem;">
+                <!-- Data goes here -->
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const uploadForm = document.getElementById('uploadForm');
+    if (uploadForm) {
+        uploadForm.addEventListener('submit', async function (e) {
+            e.preventDefault();
+            const fileInput = document.getElementById('fileInput');
+            const statusDiv = document.getElementById('uploadStatus');
+            const btn = document.getElementById('uploadBtn');
+
+            if (!fileInput.files[0]) {
+                alert('请先选择文件');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('file', fileInput.files[0]);
+
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 处理中...';
+            statusDiv.innerHTML = '正在上传文件并分析画面...';
+
+            try {
+                const response = await fetch("{{ url_for('main.upload_file') }}", {
+                    method: 'POST', body: formData
+                });
+                const data = await response.json();
+
+                if (response.ok) {
+                    statusDiv.innerHTML = '检测完成。';
+                    document.getElementById('resultSection').style.display = 'block';
+                    document.getElementById('resultImage').src = "data:image/jpeg;base64," + data.result_image_b64;
+
+                    let html = '';
+                    if (data.detections && data.detections.length > 0) {
+                        data.detections.forEach((d, idx) => {
+                            const color = d.is_warning ? 'var(--danger)' : 'var(--success)';
+                            const status = d.is_warning ? '⚠️ 预警' : '✅ 跟踪中';
+                            html += `
+                            <div style="margin-bottom: 12px; border-left: 3px solid ${color}; padding-left: 12px; background: rgba(255,255,255,0.02); padding-top: 8px; padding-bottom: 8px;">
+                                <div style="display: flex; justify-content: space-between;">
+                                    <strong style="color: ${color}; text-transform: uppercase;">[${idx}] ${d.class_name}</strong>
+                                    <span style="color: ${color}; opacity: 0.8;">${status}</span>
+                                </div>
+                                <div style="color: var(--text-muted); margin-top: 4px;">置信度: ${(d.confidence * 100).toFixed(1)}% | 方位角: ${d.azimuth !== undefined ? d.azimuth.toFixed(0) + '°' : 'N/A'}</div>
+                                <div><span style="color: var(--primary-color);">纵向距离 (Z):</span> <strong>${d.z.toFixed(2)}m</strong></div>
+                                <div><span style="color: var(--primary-color);">横向偏移 (X):</span> ${d.x.toFixed(2)}m</div>
+                            </div>`;
+                        });
+                    } else {
+                    }
+                    document.getElementById('detectionData').innerHTML = html;
+                } else {
+                    alert('Error: ' + data.error);
+                    statusDiv.innerHTML = `<span style="color: var(--danger);">检测失败: ${data.error}</span>`;
+                }
+            } catch (err) {
+                console.error(err);
+                alert('请求失败');
+                statusDiv.innerHTML = `<span style="color: var(--danger);">请求后台超时或异常</span>`;
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fa-solid fa-microchip"></i> 开始检测';
+            }
+        });
+    }
+</script>
+{% endblock %}

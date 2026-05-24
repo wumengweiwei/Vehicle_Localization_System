@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Vehicle Localization{% endblock %} - VLS 智能平台</title>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome for modern icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- 主样式表 -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=2">
+</head>
+
+<body>
+    <div class="app-layout">
+
+        <!-- ================= 侧边栏 (Sidebar) ================= -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <div class="sidebar-logo">
+                    <i class="fa-solid fa-car-burst"></i>
+                    <span>车辆定位系统</span>
+                </div>
+            </div>
+
+            <nav class="sidebar-menu">
+                <!-- Dashboard -->
+                <div class="menu-group">
+                    <div class="menu-title" onclick="toggleSubmenu(this)">系统大屏 <i class="fa-solid fa-chevron-down fold-icon"></i></div>
+                    <div class="submenu">
+                        <a href="{{ url_for('main.overview') }}" class="nav-item">
+                            <i class="fa-solid fa-border-all"></i> <span style="font-weight: bold;">查看大屏</span>
+                        </a>
+                    </div>
+                </div>
+
+                <!-- 实时监控与定位 -->
+                <div class="menu-group">
+                    <div class="menu-title" onclick="toggleSubmenu(this)">实时测试 <i class="fa-solid fa-chevron-down fold-icon"></i></div>
+                    <div class="submenu">
+                        <a href="{{ url_for('main.loc_video') }}"
+                            class="nav-item {% if active_nav == 'loc_video' %}active{% endif %}">
+                            <i class="fa-solid fa-video"></i> 视频文件检测
+                        </a>
+                        <a href="{{ url_for('main.loc_camera') }}"
+                            class="nav-item {% if active_nav == 'loc_camera' %}active{% endif %}">
+                            <i class="fa-solid fa-mobile-screen-button"></i> 实时摄像头检测
+                        </a>
+                    </div>
+                </div>
+
+                <!-- 离线图库分析 -->
+                <div class="menu-group">
+                    <div class="menu-title" onclick="toggleSubmenu(this)">图片分析 <i class="fa-solid fa-chevron-down fold-icon"></i></div>
+                    <div class="submenu">
+                        <a href="{{ url_for('main.loc_image') }}"
+                            class="nav-item {% if active_nav == 'loc_image' %}active{% endif %}">
+                            <i class="fa-regular fa-image"></i> 单张图片检测
+                        </a>
+                        <a href="{{ url_for('main.loc_batch_image') }}"
+                            class="nav-item {% if active_nav == 'loc_batch_image' %}active{% endif %}">
+                            <i class="fa-solid fa-images"></i> 批量图片检测
+                        </a>
+                    </div>
+                </div>
+
+                <!-- 数据链路 -->
+                <div class="menu-group">
+                    <div class="menu-title" onclick="toggleSubmenu(this)">数据查询 <i class="fa-solid fa-chevron-down fold-icon"></i></div>
+                    <div class="submenu">
+                        <a href="{{ url_for('main.history_search') }}"
+                            class="nav-item {% if active_nav == 'history_search' %}active{% endif %}">
+                            <i class="fa-solid fa-database"></i> 历史记录
+                        </a>
+                        <a href="{{ url_for('main.history_stats') }}"
+                            class="nav-item {% if active_nav == 'history_stats' %}active{% endif %}">
+                            <i class="fa-solid fa-chart-line"></i> 统计图表
+                        </a>
+                        <a href="{{ url_for('main.alert_export') }}" class="nav-item {% if active_nav == 'alert_export' %}active{% endif %}">
+                            <i class="fa-solid fa-file-export"></i> 报警数据导出
+                        </a>
+                    </div>
+                </div>
+
+                <!-- 参数配置与管理 -->
+                <div class="menu-group">
+                    <div class="menu-title" onclick="toggleSubmenu(this)">系统设置 <i class="fa-solid fa-chevron-down fold-icon"></i></div>
+                    <div class="submenu">
+                        <a href="{{ url_for('main.config_model') }}"
+                            class="nav-item {% if active_nav == 'config_model' %}active{% endif %}">
+                            <i class="fa-solid fa-microchip"></i> 算法模型设置
+                        </a>
+                        <a href="{{ url_for('main.config_camera') }}"
+                            class="nav-item {% if active_nav == 'config_camera' %}active{% endif %}">
+                            <i class="fa-solid fa-camera"></i> 相机参数
+                        </a>
+                        <a href="{{ url_for('main.config_alert') }}"
+                            class="nav-item {% if active_nav == 'config_alert' %}active{% endif %}">
+                            <i class="fa-solid fa-bell-concierge"></i> 报警规则
+                        </a>
+                        <a href="{{ url_for('main.device_logs') }}"
+                            class="nav-item {% if active_nav == 'device_logs' %}active{% endif %}">
+                            <i class="fa-solid fa-server"></i> 设备与日志
+                        </a>
+                    </div>
+                </div>
+            </nav>
+
+            <!-- 底部退出区 -->
+            <div style="padding: 24px 16px; border-top: 1px solid rgba(255,255,255,0.05);">
+                <a href="{{ url_for('auth.logout') }}" class="nav-item" style="color: var(--danger);">
+                    <i class="fa-solid fa-arrow-right-from-bracket"></i> 退出系统
+                </a>
+            </div>
+        </aside>
+
+        <!-- ================= 右侧内容区 (Content Wrapper) ================= -->
+        <div class="content-wrapper">
+
+            <!-- 顶栏 (Topbar) -->
+            <header class="topbar">
+                <div class="topbar-left">
+                    <div class="breadcrumb">
+                        <span class="text-muted">车辆定位系统</span>
+                        <i class="fa-solid fa-chevron-right" style="font-size: 0.7em;"></i>
+                        <span class="current">{% block breadcrumb %}仪表盘{% endblock %}</span>
+                    </div>
+                </div>
+
+                <div class="topbar-right">
+                    <!-- 状态监测徽标 -->
+                    <div class="status-badge" title="系统各模块运行正常">
+                        <div class="status-dot"></div>
+                        核心引擎 <span style="font-family: monospace;">在线</span>
+                    </div>
+
+                    <!-- 用户配置区 -->
+                    <div class="user-profile">
+                        <div style="text-align: right; line-height: 1.2;">
+                            <div style="font-size: 0.9rem; font-weight: 600; color: var(--text-main);">{{ user.username
+                                }}</div>
+                            <div style="font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase;">{{
+                                user.role }}</div>
+                        </div>
+                        <div class="avatar">
+                            {{ user.username[0].upper() }}
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <!-- 主内容注入区 (Main Content) -->
+            <main class="main-content">
+                {% with messages = get_flashed_messages() %}
+                {% if messages %}
+                <div class="flash-message">
+                    <i class="fa-solid fa-circle-check"></i> {{ messages[0] }}
+                </div>
+                {% endif %}
+                {% endwith %}
+
+                <div class="page-header" style="margin-bottom: 24px;">
+                    <h2 style="font-size: 1.8rem; letter-spacing: -0.5px;">{% if custom_title %}{{ custom_title }}{% else %}{% block page_title %}总览面板{% endblock %}{% endif %}
+                    </h2>
+                    <p class="text-muted">{% if custom_subtitle %}{{ custom_subtitle }}{% else %}{% block page_subtitle %}探索实时流定位与映射数据。{% endblock %}{% endif %}</p>
+                </div>
+
+                {% if custom_content %}
+                    {{ custom_content|safe }}
+                {% else %}
+                    {% block content %}{% endblock %}
+                {% endif %}
+            </main>
+        </div>
+    </div>
+    
+    <!-- 二级菜单折叠控制逻辑与样式 -->
+    <style>
+        .menu-title {
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-right: 16px;
+            transition: color 0.3s;
+        }
+        .menu-title:hover {
+            color: var(--text-main);
+        }
+        .fold-icon {
+            font-size: 0.7rem;
+            transition: transform 0.3s ease;
+        }
+        .submenu {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s ease-out;
+        }
+    </style>
+    <script>
+        function toggleSubmenu(el) {
+            const submenu = el.nextElementSibling;
+            const icon = el.querySelector('.fold-icon');
+            if (submenu.classList.contains('open')) {
+                submenu.classList.remove('open');
+                submenu.style.maxHeight = null;
+                if (icon) icon.style.transform = 'rotate(0deg)';
+                localStorage.setItem(el.innerText.trim(), 'closed');
+            } else {
+                submenu.classList.add('open');
+                submenu.style.maxHeight = submenu.scrollHeight + "px";
+                if (icon) icon.style.transform = 'rotate(-180deg)';
+                localStorage.setItem(el.innerText.trim(), 'open');
+            }
+        }
+        
+        document.addEventListener("DOMContentLoaded", function() {
+            // 首先自动展开所有之前手动展开过或者包含active项的菜单
+            const groups = document.querySelectorAll('.menu-group');
+            groups.forEach(group => {
+                const title = group.querySelector('.menu-title');
+                const submenu = group.querySelector('.submenu');
+                if(!title || !submenu) return;
+                
+                const titleText = title.innerText.trim();
+                const icon = title.querySelector('.fold-icon');
+                const hasActive = submenu.querySelector('.nav-item.active') !== null;
+                const state = localStorage.getItem(titleText);
+                
+                // 默认收起：仅在有选中项，或者存储状态明确为open时才展开
+                if (hasActive || state === 'open') {
+                    submenu.classList.add('open');
+                    submenu.style.maxHeight = "500px"; // rough init
+                    setTimeout(() => { submenu.style.maxHeight = submenu.scrollHeight + "px"; }, 50);
+                    if (icon) icon.style.transform = 'rotate(-180deg)';
+                }
+            });
+        });
+    </script>
+</body>
+
+</html>

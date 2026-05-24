@@ -1,0 +1,36 @@
+.env
+.venv/
+.pip_cache/
+.tmp_pip/
+__pycache__/
+*.py[cod]
+
+.idea/
+.vscode/
+
+debug_log.txt
+*.log
+
+database/*.db
+database/*.sqlite
+database/*.sqlite3
+
+uploads/*
+!uploads/.gitkeep
+
+_analysis_outputs/
+
+# Model weights are large and should be downloaded separately or attached as
+# release assets. Keep dataset/model config files public.
+weights/*.pt
+weights/*.onnx
+
+# Private or school-specific documents are kept local.
+docs/
+graduation_defense_guide.md
+*.pdf
+*.doc
+*.docx
+*.ppt
+*.pptx
+*.wav

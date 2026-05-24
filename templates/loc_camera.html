@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+
+{% block title %}实时摄像头{% endblock %}
+{% block breadcrumb %}实时测试 / 实时摄像头检测{% endblock %}
+{% block page_title %}实时摄像头检测{% endblock %}
+{% block page_subtitle %}连接本地或同一局域网下的手机摄像头，实时检测画面并标记车辆坐标。{% endblock %}
+
+{% block content %}
+<div class="tech-card" style="margin-bottom: 24px;">
+    <h3><i class="fa-solid fa-mobile-screen-button"></i> 摄像头源配置</h3>
+
+    <div style="margin-top: 16px;">
+        <!-- 模式选择 -->
+        <div style="display: flex; gap: 12px; margin-bottom: 16px;">
+            <button class="btn btn-primary" id="modeIpBtn" onclick="switchMode('ip')" style="flex:1;">
+                <i class="fa-solid fa-wifi"></i> IP 摄像头 (手机)
+            </button>
+            <button class="btn" id="modeUsbBtn" onclick="switchMode('usb')" style="flex:1; background: var(--bg-card); border: 1px solid var(--border-color); color: var(--text-secondary);">
+                <i class="fa-solid fa-usb"></i> 本地 USB 摄像头
+            </button>
+        </div>
+
+        <!-- IP 模式输入 -->
+        <div id="ipSection">
+            <label style="color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 8px; display: block;">
+                输入手机 IP 摄像头的流地址（确保手机与电脑在同一 WiFi 下）
+            </label>
+            <div style="display: flex; gap: 12px; align-items: center;">
+                <input type="text" id="cameraUrl" class="input-field" style="flex: 1;"
+                    placeholder="例如: http://192.168.1.5:8080/video">
+                <button class="btn btn-primary" id="connectBtn" onclick="startCamera()">
+                    <i class="fa-solid fa-link"></i> 建立连接
+                </button>
+            </div>
+            <div style="margin-top: 12px; padding: 12px; background: rgba(14, 165, 233, 0.08); border: 1px solid rgba(14, 165, 233, 0.2); border-radius: 6px;">
+                <div style="color: var(--primary-color); font-weight: 600; margin-bottom: 6px;">
+                    <i class="fa-solid fa-circle-info"></i> 手机端操作指引
+                </div>
+                <ol style="color: var(--text-secondary); font-size: 0.85rem; padding-left: 18px; margin: 0; line-height: 1.8;">
+                    <li>在手机应用商店搜索并安装 <b>IP摄像头</b>（Android）或 <b>EpocCam</b>（iOS）</li>
+                    <li>打开 App，启动摄像头服务</li>
+                    <li>App 会显示一个流地址（如 <code>http://192.168.x.x:8080/video</code>）</li>
+                    <li>将该地址粘贴到上方输入框，点击"建立连接"即可</li>
+                </ol>
+            </div>
+        </div>
+
+        <!-- USB 模式 -->
+        <div id="usbSection" style="display: none;">
+            <label style="color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 8px; display: block;">
+                选择本地已连接的 USB 摄像头设备编号（0 = 默认摄像头）
+            </label>
+            <div style="display: flex; gap: 12px; align-items: center;">
+                <select id="usbDeviceId" class="input-field" style="flex: 1;">
+                    <option value="0">设备 0（默认摄像头）</option>
+                    <option value="1">设备 1</option>
+                    <option value="2">设备 2</option>
+                </select>
+                <button class="btn btn-primary" id="connectUsbBtn" onclick="startCamera()">
+                    <i class="fa-solid fa-link"></i> 建立连接
+                </button>
+            </div>
+        </div>
+        <!-- 玩具车专用设置 -->
+        <div style="margin-top: 16px; border-top: 1px dashed var(--border-color); padding-top: 16px;">
+            <label style="color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 8px; display: block;">
+                <i class="fa-solid fa-car-side"></i> 演示环境参数 (玩具车测距比例尺)
+            </label>
+            <div style="display: flex; gap: 12px; align-items: center;">
+                <span class="text-muted" style="font-size: 0.9rem;">实际高度：</span>
+                <input type="number" id="toyHeight" class="input-field" style="width: 120px;" value="0.15" step="0.01">
+                <span class="text-muted" style="font-size: 0.9rem;">米</span>
+            </div>
+            <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 8px;">* 本模式下内置强制阻断 YOLOPv2 推理并将所有小车当被覆写为该高度用于单目测距重投影。</p>
+        </div>
+    </div>
+    <div id="camStatus" style="margin-top: 16px; font-size: 0.9em; color: var(--text-muted);"></div>
+</div>
+
+<!-- 实况画面 -->
+<div class="tech-card" style="display: none;" id="cameraPlayerSection">
+    <div style="display: flex; justify-content: space-between; align-items: center;">
+        <h3><i class="fa-solid fa-desktop"></i> 实时检测画面</h3>
+        <button class="btn" onclick="stopCamera()" style="background: rgba(244, 63, 94, 0.15); border: 1px solid var(--danger); color: var(--danger); font-size: 0.85rem;">
+            <i class="fa-solid fa-stop"></i> 断开连接
+        </button>
+    </div>
+    <div style="margin-top: 24px; text-align: center; background: #000; border: 1px solid var(--border-strong); border-radius: 8px; overflow: hidden; position: relative; box-shadow: 0 0 30px rgba(14, 165, 233, 0.15);">
+
+        <!-- Live Indicator -->
+        <div style="position: absolute; top: 16px; right: 16px; background: rgba(244, 63, 94, 0.2); border: 1px solid var(--danger); color: var(--danger); padding: 4px 12px; border-radius: 4px; font-size: 0.8rem; font-weight: bold; display: flex; align-items: center; gap: 8px;">
+            <div style="width: 8px; height: 8px; background: var(--danger); border-radius: 50%; box-shadow: 0 0 8px var(--danger); animation: blink 1s infinite;"></div>
+            LIVE
+        </div>
+
+        <!-- MJPEG Stream -->
+        <img id="cameraStream" src="" style="width: 100%; max-height: 700px; display: block; object-fit: contain;">
+    </div>
+</div>
+
+<script>
+    let currentMode = 'ip';
+
+    function switchMode(mode) {
+        currentMode = mode;
+        const ipBtn = document.getElementById('modeIpBtn');
+        const usbBtn = document.getElementById('modeUsbBtn');
+        const ipSec = document.getElementById('ipSection');
+        const usbSec = document.getElementById('usbSection');
+
+        if (mode === 'ip') {
+            ipBtn.className = 'btn btn-primary';
+            usbBtn.className = 'btn';
+            usbBtn.style.cssText = 'flex:1; background: var(--bg-card); border: 1px solid var(--border-color); color: var(--text-secondary);';
+            ipSec.style.display = 'block';
+            usbSec.style.display = 'none';
+        } else {
+            usbBtn.className = 'btn btn-primary';
+            ipBtn.className = 'btn';
+            ipBtn.style.cssText = 'flex:1; background: var(--bg-card); border: 1px solid var(--border-color); color: var(--text-secondary);';
+            ipSec.style.display = 'none';
+            usbSec.style.display = 'block';
+        }
+    }
+
+    async function startCamera() {
+        const statusDiv = document.getElementById('camStatus');
+        let source = '';
+        const toyHeight = document.getElementById('toyHeight').value;
+
+        if (currentMode === 'ip') {
+            source = document.getElementById('cameraUrl').value.trim();
+            if (!source) { alert('请输入摄像头流地址'); return; }
+        } else {
+            source = document.getElementById('usbDeviceId').value;
+        }
+
+        statusDiv.innerHTML = '正在连接摄像头并预置答辩环境...';
+
+        try {
+            const response = await fetch("{{ url_for('main.start_camera') }}", {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ source: source, mode: currentMode, toy_height: toyHeight })
+            });
+            const data = await response.json();
+
+            if (response.ok && data.stream_url) {
+                statusDiv.innerHTML = '<span style="color: var(--success);"> 摄像头连接成功，开始检测。</span>';
+                document.getElementById('cameraPlayerSection').style.display = 'block';
+                document.getElementById('cameraStream').src = data.stream_url + "?t=" + new Date().getTime();
+            } else {
+                statusDiv.innerHTML = `<span style="color: var(--danger);"> 连接失败: ${data.error || '未知错误'}</span>`;
+            }
+        } catch (err) {
+            console.error(err);
+            statusDiv.innerHTML = `<span style="color: var(--danger);"> 网络异常，无法连接摄像头服务</span>`;
+        }
+    }
+
+    function stopCamera() {
+        document.getElementById('cameraStream').src = '';
+        document.getElementById('cameraPlayerSection').style.display = 'none';
+        document.getElementById('camStatus').innerHTML = '<span style="color: var(--text-secondary);"> 摄像头已断开。</span>';
+        // 通知后端释放资源
+        fetch("{{ url_for('main.stop_camera') }}", { method: 'POST' }).catch(() => {});
+    }
+</script>
+{% endblock %}

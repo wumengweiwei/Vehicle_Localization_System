@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+
+{% block title %}系统总览{% endblock %}
+{% block breadcrumb %}系统总览{% endblock %}
+{% block page_title %}系统总览面板{% endblock %}
+{% block page_subtitle %}实时监控系统运行状态与检测指标。{% endblock %}
+
+{% block content %}
+<div class="dashboard-grid">
+    <!-- 状态跑马灯卡片 -->
+    <div class="tech-card">
+        <h3 style="display: flex; align-items: center; justify-content: space-between;">
+            <span class="neon-text"><i class="fa-solid fa-server"></i> 系统状态</span>
+            <span class="status-badge" style="font-size: 0.7rem;">
+                <div class="status-dot"></div> 运行中
+            </span>
+        </h3>
+        <div style="margin-top: 24px;">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                <span class="text-muted">处理帧率 (FPS)</span>
+                <strong style="color: var(--primary-color);" id="fpsValue">{{ latest_fps if latest_fps > 0 else 0.0 }} fps</strong>
+            </div>
+            <div style="background: rgba(255,255,255,0.05); height: 6px; border-radius: 3px; overflow: hidden;">
+                <div id="fpsBar"
+                    style="width: {{ [latest_fps / 120 * 100, 100] | min }}%; height: 100%; background: var(--primary-color); box-shadow: 0 0 10px var(--primary-color); transition: width 0.5s;">
+                </div>
+            </div>
+        </div>
+
+        <div style="margin-top: 16px;">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                <span class="text-muted">CPU 使用率</span>
+                <strong style="color: var(--success);" id="cpuValue">—</strong>
+            </div>
+            <div style="background: rgba(255,255,255,0.05); height: 6px; border-radius: 3px; overflow: hidden;">
+                <div id="cpuBar" style="width: 0%; height: 100%; background: var(--success); box-shadow: 0 0 10px var(--success); transition: width 0.5s;">
+                </div>
+            </div>
+        </div>
+
+        <div style="margin-top: 16px;">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                <span class="text-muted">内存使用率</span>
+                <strong style="color: var(--warning, #f59e0b);" id="memValue">—</strong>
+            </div>
+            <div style="background: rgba(255,255,255,0.05); height: 6px; border-radius: 3px; overflow: hidden;">
+                <div id="memBar" style="width: 0%; height: 100%; background: var(--warning, #f59e0b); box-shadow: 0 0 10px var(--warning, #f59e0b); transition: width 0.5s;">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 今日检测汇总 -->
+    <div class="tech-card">
+        <h3><i class="fa-solid fa-chart-pie"></i> 今日检测汇总</h3>
+        <div style="display: flex; gap: 24px; margin-top: 24px;">
+            <div style="flex: 1; text-align: center; border-right: 1px solid var(--border-light);">
+                <div class="text-muted" style="font-size: 0.85rem; text-transform: uppercase;">今日累计检测次数</div>
+                <div class="neon-text" style="font-size: 2.5rem; font-weight: 700; margin-top: 8px;" id="totalInferences">{{ total_inferences }}</div>
+            </div>
+            <div style="flex: 1; text-align: center;">
+                <div class="text-muted" style="font-size: 0.85rem; text-transform: uppercase;">包含预警的图像数</div>
+                <div
+                    style="color: var(--danger); text-shadow: 0 0 10px var(--danger-glow); font-size: 2.5rem; font-weight: 700; margin-top: 8px;" id="totalWarnings">
+                    {{ total_warnings }}</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 最近报警信息 (占满整宽) -->
+    <div class="tech-card dashboard-grid-large">
+        <h3 style="color: var(--danger);"><i class="fa-solid fa-triangle-exclamation"></i> 实时预警流</h3>
+        <div style="margin-top: 16px; max-height: 200px; overflow-y: auto;">
+            <table style="width: 100%; border-collapse: collapse; text-align: left;">
+                <thead>
+                    <tr
+                        style="border-bottom: 1px solid var(--border-light); color: var(--text-muted); font-size: 0.85rem;">
+                        <th style="padding: 12px 8px;">时间戳</th>
+                        <th style="padding: 12px 8px;">目标类别</th>
+                        <th style="padding: 12px 8px;">置信度</th>
+                        <th style="padding: 12px 8px;">空间坐标 (x, z)</th>
+                        <th style="padding: 12px 8px;">状态</th>
+                    </tr>
+                </thead>
+                <tbody style="font-family: monospace; font-size: 0.9rem;">
+                    {% for item in warning_details %}
+                    <tr {% if item.is_warning %}style="background: rgba(244, 63, 94, 0.1);" {% endif %}>
+                        <td style="padding: 12px 8px;">{{ item.time }}</td>
+                        <td
+                            style="padding: 12px 8px; color: {% if item.is_warning %}var(--danger){% else %}var(--success){% endif %};">
+                            {{ item.class }}</td>
+                        <td style="padding: 12px 8px;">{{ "%.2f"|format(item.conf) }}</td>
+                        <td style="padding: 12px 8px;">({{ "%.2f"|format(item.x) }}m, {{ "%.2f"|format(item.z) }}m)</td>
+                        <td style="padding: 12px 8px;">
+                            {% if item.is_warning %}
+                            <span style="color: var(--danger); font-weight: bold;">危险预警</span>
+                            {% else %}
+                            <span style="color: var(--success);">安全环境</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="5" style="padding: 16px; text-align: center; color: var(--text-muted);">
+                            今日暂无任何抓拍记录数据或预警事项。</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <p class="text-muted" style="margin-top: 16px; font-size: 0.8rem; text-align: right;">
+            <i class="fa-solid fa-rotate" id="refreshIcon" style="margin-right: 4px;"></i>
+            数据每 3 秒自动刷新
+        </p>
+    </div>
+</div>
+
+<script>
+    // 每 3 秒轮询 Dashboard 数据
+    function refreshDashboard() {
+        fetch("{{ url_for('main.api_dashboard_data') }}")
+            .then(r => r.json())
+            .then(data => {
+                // FPS
+                document.getElementById('fpsValue').textContent = data.latest_fps.toFixed(1) + ' fps';
+                document.getElementById('fpsBar').style.width = Math.min(data.latest_fps / 120 * 100, 100) + '%';
+
+                // CPU
+                document.getElementById('cpuValue').textContent = data.cpu_percent.toFixed(0) + '%';
+                document.getElementById('cpuBar').style.width = data.cpu_percent + '%';
+                
+                // 内存
+                document.getElementById('memValue').textContent = data.mem_percent.toFixed(0) + '%';
+                document.getElementById('memBar').style.width = data.mem_percent + '%';
+
+                // 今日汇总
+                document.getElementById('totalInferences').textContent = data.total_inferences;
+                document.getElementById('totalWarnings').textContent = data.total_warnings;
+
+                // 闪烁刷新指示
+                const icon = document.getElementById('refreshIcon');
+                icon.style.color = 'var(--primary-color)';
+                setTimeout(() => icon.style.color = '', 300);
+            })
+            .catch(() => {});
+    }
+
+    // 立即执行一次 + 定时轮询
+    refreshDashboard();
+    setInterval(refreshDashboard, 3000);
+</script>
+{% endblock %}

@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+
+{% block title %}视频流实况{% endblock %}
+{% block breadcrumb %}实时测试 / 视频文件检测{% endblock %}
+{% block page_title %}视频文件检测{% endblock %}
+{% block page_subtitle %}上传本地视频文件并实时获取目标检测与坐标测距结果。{% endblock %}
+
+{% block content %}
+<div class="tech-card" style="margin-bottom: 24px;">
+    <h3><i class="fa-solid fa-file-video"></i> 上传视频</h3>
+
+    <form id="videoForm" enctype="multipart/form-data"
+        style="display: flex; gap: 16px; align-items: center; margin-top: 16px;">
+        <div style="flex: 1;">
+            <input type="file" name="file" id="videoInput" class="input-field" accept=".mp4,.avi,.mov">
+        </div>
+        <button type="submit" class="btn btn-primary" id="videoBtn">
+            <i class="fa-solid fa-play"></i> 开始检测
+        </button>
+    </form>
+    <div id="uploadStatus" style="margin-top: 16px; font-size: 0.9em; color: var(--text-muted);"></div>
+</div>
+
+<div class="tech-card" style="display: none;" id="videoPlayerSection">
+    <h3><i class="fa-solid fa-desktop"></i> 检测实况</h3>
+    <div style="margin-top: 24px; text-align: center; background: #000; border: 1px solid var(--border-light); border-radius: 8px; overflow: hidden; position: relative;">
+
+        <!-- Live Indicator -->
+        <div style="position: absolute; top: 16px; right: 16px; background: rgba(244, 63, 94, 0.2); border: 1px solid var(--danger); color: var(--danger); padding: 4px 12px; border-radius: 4px; font-size: 0.8rem; font-weight: bold; display: flex; align-items: center; gap: 8px;">
+            <div style="width: 8px; height: 8px; background: var(--danger); border-radius: 50%; box-shadow: 0 0 8px var(--danger); animation: blink 1s infinite;"></div>
+            实况
+        </div>
+
+        <!-- HTML Stream Source -->
+        <img id="videoStream" src="" style="width: 100%; max-height: 700px; display: block; object-fit: contain;">
+    </div>
+</div>
+
+<script>
+    const videoForm = document.getElementById('videoForm');
+    if (videoForm) {
+        videoForm.addEventListener('submit', async function (e) {
+            e.preventDefault();
+            const fileInput = document.getElementById('videoInput');
+            const btn = document.getElementById('videoBtn');
+            const statusDiv = document.getElementById('uploadStatus');
+
+            if (!fileInput.files[0]) {
+                alert('请先选择视频数据源');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('file', fileInput.files[0]);
+
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 处理中...';
+            statusDiv.innerHTML = '正在上传文件并装载算法引擎...';
+
+            try {
+                const response = await fetch("{{ url_for('main.upload_video') }}", { method: 'POST', body: formData });
+                const data = await response.json();
+
+                if (response.ok && data.video_feed_url) {
+                    statusDiv.innerHTML = '<span style="color: var(--success);">上传成功，检测进程已启动。</span>';
+                    document.getElementById('videoPlayerSection').style.display = 'block';
+                    // Set src to the feed URL with a timestamp to force reload
+                    document.getElementById('videoStream').src = data.video_feed_url + "?t=" + new Date().getTime();
+                } else {
+                    alert('操作失败: ' + (data.error || 'Unknown error'));
+                    statusDiv.innerHTML = `<span style="color: var(--danger);">操作失败: ${data.error}</span>`;
+                }
+            } catch (err) {
+                console.error(err);
+                alert('网络连接异常');
+                statusDiv.innerHTML = `<span style="color: var(--danger);">请求后台超时或异常</span>`;
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fa-solid fa-play"></i> 开始检测';
+            }
+        });
+    }
+</script>
+{% endblock %}

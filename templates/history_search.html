@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+
+{% block title %}历史记录{% endblock %}
+{% block breadcrumb %}数据查询 / 历史记录{% endblock %}
+{% block page_title %}检测抓拍日志{% endblock %}
+{% block page_subtitle %}查询和过滤所有历史目标抓拍数据。{% endblock %}
+
+{% block content %}
+<div class="tech-card" style="margin-bottom: 24px;">
+    <h3><i class="fa-solid fa-filter"></i> 数据筛选</h3>
+    <form id="searchForm" style="display: flex; gap: 16px; align-items: flex-end; margin-top: 16px;">
+        <div style="flex: 1;">
+            <label class="text-muted" style="font-size: 0.85rem; display: block; margin-bottom: 8px;">开始日期</label>
+            <input type="date" class="input-field" id="startDate" value="2024-01-01">
+        </div>
+        <div style="flex: 1;">
+            <label class="text-muted" style="font-size: 0.85rem; display: block; margin-bottom: 8px;">结束日期</label>
+            <input type="date" class="input-field" id="endDate" value="2026-12-31">
+        </div>
+        <div style="flex: 1;">
+            <label class="text-muted" style="font-size: 0.85rem; display: block; margin-bottom: 8px;">识别目标分类</label>
+            <select class="input-field" id="classFilter">
+                <option value="all">全类别</option>
+                <option value="person">Person (行人)</option>
+                <option value="car">Car (小型通用轿车)</option>
+                <option value="truck">Truck (货车拖车)</option>
+                <option value="bus">Bus (中大型客车)</option>
+            </select>
+        </div>
+        <button type="submit" class="btn btn-primary">
+            <i class="fa-solid fa-magnifying-glass"></i> 查询
+        </button>
+    </form>
+</div>
+
+<div class="tech-card">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+        <h3><i class="fa-solid fa-table-list"></i> 抓拍记录列表</h3>
+        <button class="btn btn-primary"
+            style="background: rgba(16, 185, 129, 0.1); color: var(--success); border-color: var(--success);">
+            <i class="fa-solid fa-file-export"></i> 导出 CSV
+        </button>
+    </div>
+
+    <div style="overflow-x: auto;">
+        <table style="width: 100%; border-collapse: collapse; text-align: left; white-space: nowrap;">
+            <thead>
+                <tr style="border-bottom: 1px solid var(--border-strong); color: var(--text-main); font-size: 0.9rem;">
+                    <th style="padding: 16px; text-transform: uppercase;">ID</th>
+                    <th style="padding: 16px; text-transform: uppercase;">时间戳</th>
+                    <th style="padding: 16px; text-transform: uppercase;">图像/视频源</th>
+                    <th style="padding: 16px; text-transform: uppercase;">分类</th>
+                    <th style="padding: 16px; text-transform: uppercase;">置信度</th>
+                    <th style="padding: 16px; text-transform: uppercase;">距离 (Z轴, m)</th>
+                    <th style="padding: 16px; text-transform: uppercase;">横向 (X轴, m)</th>
+                    <th style="padding: 16px; text-transform: uppercase;">警报状态</th>
+                </tr>
+            </thead>
+            <tbody id="historyTableBody" style="font-family: monospace; font-size: 0.9rem;">
+                <tr>
+                    <td colspan="8" style="padding: 16px; text-align: center; color: var(--text-muted);">正在加载日志数据...
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- 分页控件 -->
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 24px;">
+        <span class="text-muted" style="font-size: 0.85rem;" id="paginationInfo">显示 - 到 - 条，共 - 条记录</span>
+        <div style="display: flex; gap: 8px;" id="paginationControls">
+            <button class="btn" style="background: rgba(255,255,255,0.05); color: var(--text-muted);" disabled>&lt;
+                上一页</button>
+            <button class="btn btn-primary" style="padding: 8px 16px;">1</button>
+            <button class="btn" style="background: rgba(255,255,255,0.05); color: var(--text-muted);" disabled>下一页
+                &gt;</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let currentPage = 1;
+
+    function fetchHistory(page = 1) {
+        document.getElementById('historyTableBody').innerHTML = '<tr><td colspan="8" style="padding: 16px; text-align: center; color: var(--text-muted);">正在加载...</td></tr>';
+
+        const sd = document.getElementById('startDate').value;
+        const ed = document.getElementById('endDate').value;
+        const cls = document.getElementById('classFilter').value;
+
+        fetch(`/api/history?page=${page}&start_date=${sd}&end_date=${ed}&filter_class=${cls}`)
+            .then(res => res.json())
+            .then(data => {
+                const tbody = document.getElementById('historyTableBody');
+                tbody.innerHTML = '';
+
+                if (!data.items || data.items.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="8" style="padding: 16px; text-align: center; color: var(--text-muted);">暂无记录</td></tr>';
+                    return;
+                }
+
+                data.items.forEach(item => {
+                    const tr = document.createElement('tr');
+                    tr.style.borderBottom = '1px solid var(--border-light)';
+
+                    const statusHtml = item.is_warning
+                        ? `<span class="status-badge" style="background: rgba(244, 63, 94, 0.1); color: var(--danger); border-color: var(--danger);"><i class="fa-solid fa-circle-exclamation"></i> 危险警告</span>`
+                        : `<span class="status-badge" style="background: rgba(16, 185, 129, 0.1); color: var(--success);"><i class="fa-solid fa-check"></i> 安全</span>`;
+
+                    tr.innerHTML = `
+                    <td style="padding: 16px;">${item.id}</td>
+                    <td style="padding: 16px;">${item.timestamp}</td>
+                    <td style="padding: 16px; color: var(--primary-color);">${item.media}</td>
+                    <td style="padding: 16px; color: ${item.is_warning ? 'var(--danger)' : 'var(--success)'};">${item.class}</td>
+                    <td style="padding: 16px;">${item.conf}</td>
+                    <td style="padding: 16px;">${item.z}</td>
+                    <td style="padding: 16px;">${item.x}</td>
+                    <td style="padding: 16px;">${statusHtml}</td>
+                `;
+                    tbody.appendChild(tr);
+                });
+
+                // 更新分页文本
+                document.getElementById('paginationInfo').innerText = `当前第 ${data.current_page} 页 / 共 ${data.pages} 页 (总计 ${data.total} 条抓拍记录)`;
+
+                // 构建分布分页按钮
+                const controls = document.getElementById('paginationControls');
+                let btnsHtml = `<button class="btn" style="background: rgba(255,255,255,0.05); color: var(--text-muted);" ${data.current_page <= 1 ? 'disabled' : `onclick="fetchHistory(${data.current_page - 1})"`}>&lt; 上一页</button>`;
+
+                let startPage = Math.max(1, data.current_page - 2);
+                let endPage = Math.min(data.pages, data.current_page + 2);
+                if (data.pages === 0) endPage = 1;
+                
+                for(let i = startPage; i <= endPage; i++) {
+                    if(i === data.current_page) {
+                        btnsHtml += `<button class="btn btn-primary" style="padding: 8px 16px;">${i}</button>`;
+                    } else {
+                        btnsHtml += `<button class="btn" style="background: rgba(255,255,255,0.05); color: var(--text-muted); padding: 8px 16px;" onclick="fetchHistory(${i})">${i}</button>`;
+                    }
+                }
+
+                btnsHtml += `<button class="btn" style="background: rgba(255,255,255,0.05); color: var(--text-muted);" ${data.current_page >= data.pages ? 'disabled' : `onclick="fetchHistory(${data.current_page + 1})"`}>下一页 &gt;</button>`;
+
+                controls.innerHTML = btnsHtml;
+                currentPage = data.current_page;
+            })
+            .catch(err => console.error(err));
+    }
+
+    // 表单提交查询
+    document.getElementById('searchForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        fetchHistory(1);
+    });
+
+    // 页面加载触发
+    document.addEventListener('DOMContentLoaded', () => {
+        // 设置默认日期为今天
+        const todayStr = new Date().toISOString().split('T')[0];
+        document.getElementById('endDate').value = todayStr;
+        
+        let lastWeek = new Date();
+        lastWeek.setDate(lastWeek.getDate() - 7);
+        document.getElementById('startDate').value = lastWeek.toISOString().split('T')[0];
+
+        fetchHistory(1);
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>登录 - 车辆定位系统</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+
+<body class="login-container">
+    <div class="login-box tech-card" style="padding: 40px;">
+        <div style="text-align: center; margin-bottom: 30px;">
+            <h2 style="color: var(--primary-color);"><i class="fa-solid fa-car-burst"></i> 车辆定位系统</h2>
+            <p class="text-muted">Vehicle Localization System</p>
+        </div>
+
+        {% with messages = get_flashed_messages() %}
+        {% if messages %}
+        <div
+            style="background: rgba(239, 68, 68, 0.2); color: #fca5a5; padding: 10px; border-radius: 8px; margin-bottom: 20px; font-size: 0.9em;">
+            {{ messages[0] }}
+        </div>
+        {% endif %}
+        {% endwith %}
+
+        <form method="POST">
+            <div>
+                <label style="display: block; margin-bottom: 8px; font-size: 0.9em;">用户名</label>
+                <input type="text" name="username" class="input-field" placeholder="请输入用户名" required>
+            </div>
+
+            <div>
+                <label style="display: block; margin-bottom: 8px; font-size: 0.9em;">密码</label>
+                <input type="password" name="password" class="input-field" placeholder="请输入密码" required>
+            </div>
+
+            <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 10px;">
+                登 录
+            </button>
+        </form>
+
+        <div style="text-align: center; margin-top: 20px; font-size: 0.8em; color: var(--text-muted);">
+
+        </div>
+    </div>
+</body>
+
+</html>

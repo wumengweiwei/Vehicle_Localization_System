@@ -1,0 +1,210 @@
+{% extends "base.html" %}
+
+{% block title %}设备与日志{% endblock %}
+{% block breadcrumb %}系统设置 / 设备与日志{% endblock %}
+{% block page_title %}设备运行状态与日志{% endblock %}
+{% block page_subtitle %}监控系统各服务模块及底层资源使用率的实时终端。{% endblock %}
+
+{% block content %}
+<div style="display: flex; flex-wrap: wrap; gap: 24px; margin-bottom: 24px;">
+
+    <!-- 设备信息区 -->
+    <div class="tech-card" style="flex: 1 1 300px; max-width: 400px; display: flex; flex-direction: column;">
+        <h3><i class="fa-solid fa-server"></i> 物理设备状态</h3>
+        
+        <div style="display: flex; flex-direction: column; gap: 16px; margin-top: 24px; flex-grow: 1;">
+            
+            <div class="metric-block">
+                <div class="metric-head">
+                    <span style="color: var(--text-muted);"><i class="fa-solid fa-microchip"></i> 中央处理器 (CPU)</span>
+                    <strong id="cpu_val" class="neon-text">--%</strong>
+                </div>
+                <div class="progress-bar-container">
+                    <div id="cpu_bar" class="progress-bar" style="width: 0%; background: var(--primary-color);"></div>
+                </div>
+            </div>
+
+            <div class="metric-block">
+                <div class="metric-head">
+                    <span style="color: var(--text-muted);"><i class="fa-solid fa-memory"></i> 随机运存 (Memory)</span>
+                    <strong id="mem_val" class="neon-text">--%</strong>
+                </div>
+                <div class="progress-bar-container">
+                    <div id="mem_bar" class="progress-bar" style="width: 0%; background: var(--success);"></div>
+                </div>
+            </div>
+
+            <div class="metric-block">
+                <div class="metric-head">
+                    <span style="color: var(--text-muted);"><i class="fa-solid fa-hard-drive"></i> 存储占用 (Disk)</span>
+                    <strong id="disk_val" class="neon-text">--%</strong>
+                </div>
+                <div class="progress-bar-container">
+                    <div id="disk_bar" class="progress-bar" style="width: 0%; background: var(--warning);"></div>
+                </div>
+            </div>
+            
+            <div style="margin-top: auto; padding-top: 24px; border-top: 1px solid var(--border-light);">
+                <div style="display: flex; justify-content: space-between; font-size: 0.85rem; color: var(--text-muted);">
+                    <span>连续运行时长:</span>
+                    <strong id="uptime_val" style="color: var(--text-main);">--</strong>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 终端日志区 -->
+    <div class="tech-card" style="flex: 1 1 500px; display: flex; flex-direction: column; height: 500px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+            <h3><i class="fa-solid fa-terminal"></i> 运行日志终端 (Live Output)</h3>
+            <div style="font-size: 0.8rem; color: var(--success);"><i class="fa-solid fa-circle fa-fade" style="font-size: 0.6rem;"></i> Tailing logs...</div>
+        </div>
+        
+        <div class="terminal-container" id="terminalLogContainer">
+            <div class="terminal-body" id="logContent">
+                <div style="color: #64748b;">[System] 初始化日志检索...</div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<style>
+    .metric-block {
+        background: rgba(15, 23, 42, 0.3);
+        padding: 16px;
+        border-radius: 8px;
+        border: 1px solid var(--border-light);
+    }
+    .metric-head {
+        display: flex; 
+        justify-content: space-between; 
+        margin-bottom: 12px;
+        font-size: 0.9rem;
+    }
+    .progress-bar-container {
+        height: 6px;
+        background: rgba(255,255,255,0.05);
+        border-radius: 3px;
+        overflow: hidden;
+    }
+    .progress-bar {
+        height: 100%;
+        transition: width 0.5s ease-out;
+    }
+
+    .terminal-container {
+        background: #0f172a;
+        border: 1px solid #1e293b;
+        border-radius: 8px;
+        padding: 16px;
+        flex-grow: 1;
+        overflow-y: auto;
+        font-family: 'Courier New', Courier, monospace;
+        font-size: 0.85rem;
+        box-shadow: inset 0 0 20px rgba(0,0,0,0.5);
+    }
+    
+    /* 自定义终端滚动条 */
+    .terminal-container::-webkit-scrollbar {
+        width: 8px;
+    }
+    .terminal-container::-webkit-scrollbar-track {
+        background: rgba(0,0,0,0.2); 
+    }
+    .terminal-container::-webkit-scrollbar-thumb {
+        background: #334155; 
+        border-radius: 4px;
+    }
+    .terminal-container::-webkit-scrollbar-thumb:hover {
+        background: #475569; 
+    }
+    
+    .terminal-body {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+    }
+    .log-entry {
+        line-height: 1.4;
+        word-break: break-all;
+    }
+    .log-time {
+        color: #64748b;
+        margin-right: 8px;
+    }
+    .log-warn { color: #f59e0b; }
+    .log-safe { color: #10b981; }
+    .log-info { color: #38bdf8; }
+</style>
+
+<script>
+    document.addEventListener("DOMContentLoaded", () => {
+        fetchLogs();
+        setInterval(fetchLogs, 4000);
+    });
+
+    let currentLogIds = new Set();
+    const logBox = document.getElementById('terminalLogContainer');
+    const logContent = document.getElementById('logContent');
+
+    async function fetchLogs() {
+        try {
+            const res = await fetch('/api/system_logs_data');
+            const data = await res.json();
+            
+            // 更新物理设备面板
+            document.getElementById('cpu_val').textContent = data.sys.cpu_percent.toFixed(1) + '%';
+            document.getElementById('cpu_bar').style.width = data.sys.cpu_percent + '%';
+            
+            document.getElementById('mem_val').textContent = data.sys.mem_percent.toFixed(1) + '%';
+            document.getElementById('mem_bar').style.width = data.sys.mem_percent + '%';
+            
+            document.getElementById('disk_val').textContent = data.sys.disk_percent.toFixed(1) + '%';
+            document.getElementById('disk_bar').style.width = data.sys.disk_percent + '%';
+            
+            document.getElementById('uptime_val').textContent = data.sys.uptime;
+
+            // 渲染终端日志
+            let appended = false;
+            // 因为返回的是时间降序最新的20条，我们要反向遍历才能顺序插入尾部
+            data.logs.forEach(log => {
+                if(!currentLogIds.has(log.id)) {
+                    currentLogIds.add(log.id);
+                    appended = true;
+                    
+                    const el = document.createElement('div');
+                    el.className = 'log-entry';
+                    
+                    let statusClass = 'log-info';
+                    let flagStr = '[INFO]';
+                    if (log.has_warning) {
+                        statusClass = 'log-warn';
+                        flagStr = '[WARN]';
+                    } else if (log.count > 0) {
+                        statusClass = 'log-safe';
+                        flagStr = '[DETC]';
+                    }
+
+                    el.innerHTML = `<span class="log-time">${log.time}</span><span class="${statusClass}">${flagStr} PID:${log.id} 媒体源: ${log.media} - 检测到 ${log.count} 个目标. FPS: ${log.fps}</span>`;
+                    logContent.appendChild(el);
+                }
+            });
+
+            // 保持长度以防内存溢出
+            if (currentLogIds.size > 200) {
+                while(logContent.children.length > 50) {
+                    logContent.removeChild(logContent.firstChild);
+                }
+            }
+
+            if (appended) {
+                logBox.scrollTop = logBox.scrollHeight;
+            }
+
+        } catch (e) {
+            console.error(e);
+        }
+    }
+</script>
+{% endblock %}

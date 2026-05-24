@@ -1,0 +1,194 @@
+{% extends "base.html" %}
+
+{% block title %}报警规则设定{% endblock %}
+{% block breadcrumb %}参数配置与管理 / 报警规则{% endblock %}
+{% block page_title %}系统报警规则{% endblock %}
+{% block page_subtitle %}设置用于危险预警判定的相关物理安全距离与相对碰撞时间 (TTC) 阈值。{% endblock %}
+
+{% block content %}
+<div style="display: flex; flex-wrap: wrap; gap: 24px; margin-bottom: 24px;">
+    <!-- 碰撞预警相关 -->
+    <div class="tech-card" style="flex: 1 1 calc(50% - 12px); margin: 0; min-width: 350px;">
+        <h3><i class="fa-solid fa-shield-halved"></i> 主动防碰撞安全设定</h3>
+        <p class="text-muted" style="margin-bottom: 24px;">设置决定车辆碰撞警示的激进程度规则。</p>
+
+        <form id="alertConfigForm">
+            <div class="config-section" style="margin-bottom: 24px;">
+                <h4><i class="fa-solid fa-stopwatch"></i> TTC 碰撞时间阈值 (秒)</h4>
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                    <label class="text-muted" style="font-size: 0.85rem;">Time-To-Collision 极限值</label>
+                    <strong class="neon-text" id="ttcValueDisplay" style="font-size: 1.2rem;">2.5</strong>
+                </div>
+                <input type="range" id="ttc_input" min="0.5" max="5.0" step="0.1" value="2.5" style="width: 100%;">
+                <p class="text-muted" style="font-size: 0.8rem; margin-top: 12px;">
+                    TTC（剩余碰撞时间）低于此设定值时将触发高危警告。调高该值将更早地发出警示。
+                </p>
+            </div>
+
+            <div class="config-section">
+                <h4><i class="fa-solid fa-arrows-left-right-to-line"></i> 绝对安全距离 (米)</h4>
+                <div style="margin-bottom: 16px;">
+                    <label class="text-muted" style="font-size: 0.85rem; display: block; margin-bottom: 8px;">纵向强制拦截距离 (Z-Axis)</label>
+                    <input type="number" id="z_dist_input" class="input-field" step="0.5" value="3.0">
+                </div>
+            </div>
+
+            <div style="margin-top: 32px; display: flex; justify-content: flex-end; gap: 16px;">
+                <button type="submit" class="btn btn-primary" style="padding: 10px 24px; font-weight: 500;">
+                    <i class="fa-solid fa-check"></i> 同步至规则引擎
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- 即将推出 -->
+    <div class="tech-card" style="flex: 1 1 calc(50% - 12px); margin: 0; min-width: 350px;">
+        <h3><i class="fa-solid fa-filter"></i> 目标物过滤规则</h3>
+        
+        <div style="margin-top: 24px; padding: 20px; background: rgba(15, 23, 42, 0.4); border-radius: 8px; border: 1px solid var(--border-light); display: flex; align-items: center; justify-content: center; height: 200px; text-align: center;">
+            <div>
+                <i class="fa-solid fa-car-side" style="font-size: 3rem; color: var(--text-muted); margin-bottom: 16px; opacity: 0.5;"></i>
+                <h4 style="color: var(--text-main); margin-bottom: 8px;">特定目标警示逻辑挂载中</h4>
+                <p class="text-muted" style="font-size: 0.85rem; margin: 0;">针对行人、非机动车的特殊权重过滤机制将在引擎后续迭代中开放支持。</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    /* 滑块自定义美化 */
+    input[type=range] {
+        -webkit-appearance: none;
+        appearance: none;
+        background: transparent;
+        margin: 10px 0;
+    }
+    input[type=range]:focus {
+        outline: none;
+    }
+    input[type=range]::-webkit-slider-runnable-track {
+        width: 100%;
+        height: 6px;
+        cursor: pointer;
+        background: rgba(255, 255, 255, 0.1);
+        border-radius: 4px;
+        border: 1px solid rgba(0, 0, 0, 0.3);
+    }
+    input[type=range]::-webkit-slider-thumb {
+        border: 2px solid var(--primary-color);
+        height: 18px;
+        width: 18px;
+        border-radius: 50%;
+        background: #1e293b;
+        cursor: pointer;
+        -webkit-appearance: none;
+        appearance: none;
+        margin-top: -7px;
+        box-shadow: 0 0 10px rgba(14, 165, 233, 0.4);
+        transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    input[type=range]::-webkit-slider-thumb:hover {
+        transform: scale(1.2);
+        box-shadow: 0 0 15px rgba(14, 165, 233, 0.8);
+    }
+    
+    .config-section {
+        background: rgba(15, 23, 42, 0.3);
+        padding: 24px;
+        border-radius: 8px;
+        border: 1px solid var(--border-light);
+    }
+    
+    .config-section h4 {
+        font-size: 1.05rem;
+        margin-top: 0;
+        margin-bottom: 20px;
+        color: var(--text-main);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        border-bottom: 1px solid rgba(255,255,255,0.05);
+        padding-bottom: 12px;
+    }
+    .config-section h4 i {
+        color: var(--primary-color);
+    }
+
+    input[type=number] {
+        width: 100%;
+        background: rgba(15, 23, 42, 0.6);
+        border: 1px solid var(--border-light);
+        border-radius: 6px;
+        padding: 10px 12px;
+        color: var(--text-main);
+        font-family: 'Courier New', Courier, monospace;
+        font-size: 1.05rem;
+        transition: all 0.2s ease;
+    }
+    input[type=number]:focus {
+        outline: none;
+        border-color: var(--primary-color);
+        box-shadow: 0 0 0 2px rgba(14, 165, 233, 0.2);
+    }
+</style>
+
+<script>
+    document.addEventListener("DOMContentLoaded", () => {
+        fetch('/api/alert_info')
+            .then(res => res.json())
+            .then(data => {
+                if (data.alert) {
+                    const ttcSlider = document.getElementById('ttc_input');
+                    ttcSlider.value = parseFloat(data.alert.ttc).toFixed(1);
+                    document.getElementById('ttcValueDisplay').textContent = ttcSlider.value;
+                    document.getElementById('z_dist_input').value = parseFloat(data.alert.z_dist).toFixed(1);
+                }
+            })
+            .catch(console.error);
+    });
+
+    const ttcSlider = document.getElementById('ttc_input');
+    const ttcDisplay = document.getElementById('ttcValueDisplay');
+    ttcSlider.addEventListener('input', (e) => {
+        ttcDisplay.textContent = parseFloat(e.target.value).toFixed(1);
+    });
+
+    const form = document.getElementById('alertConfigForm');
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = form.querySelector('button[type="submit"]');
+        const originalText = btn.innerHTML;
+        btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> 应用中...';
+        btn.disabled = true;
+
+        const payload = {
+            ttc: parseFloat(document.getElementById('ttc_input').value),
+            z_dist: parseFloat(document.getElementById('z_dist_input').value)
+        };
+
+        try {
+            const res = await fetch('/api/update_alert_rules', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            if (data.success) {
+                btn.innerHTML = '<i class="fa-solid fa-check"></i> 保存生效';
+                setTimeout(() => {
+                    btn.innerHTML = originalText;
+                    btn.disabled = false;
+                }, 2000);
+            } else {
+                alert('保存失败: ' + data.error);
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+            }
+        } catch (err) {
+            btn.innerHTML = originalText;
+            btn.disabled = false;
+            alert('服务器未响应');
+        }
+    });
+</script>
+{% endblock %}

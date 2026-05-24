@@ -1,0 +1,210 @@
+{% extends "base.html" %}
+
+{% block title %}相机标定参数{% endblock %}
+{% block breadcrumb %}参数配置与管理 / 相机标定参数{% endblock %}
+{% block page_title %}相机参数配置{% endblock %}
+{% block page_subtitle %}修改相机内参，用于 2D 监控画面到 3D 物理空间的距离换算。{% endblock %}
+
+{% block content %}
+<div class="tech-card" style="padding: 32px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; border-bottom: 1px solid var(--border-light); padding-bottom: 16px;">
+        <h3 style="color: var(--text-main); margin: 0; font-size: 1.25rem;"><i class="fa-solid fa-camera-viewfinder" style="color: var(--primary-color); margin-right: 8px;"></i> 当前标定矩阵 (K 矩阵)</h3>
+    </div>
+    
+    <p class="text-muted" style="margin-bottom: 32px; line-height: 1.6;">
+        请根据您实际接入的视频源或摄像头设备，调节对应的焦距与光学中心主点偏移。<br>确保相机高度等参数准确，以获得更精确的 2D 监控画面到 3D 物理空间的换算结果。
+    </p>
+
+    <form id="cameraConfigForm">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px;">
+
+            <!-- 焦距 -->
+            <div class="config-section">
+                <h4><i class="fa-solid fa-ruler-horizontal"></i> 焦距 (Focal Length)</h4>
+                
+                <div style="margin-bottom: 16px;">
+                    <label class="text-muted" style="font-size: 0.85rem; display: block; margin-bottom: 8px;">fx (X轴像素焦距)</label>
+                    <input type="number" id="fx_input" class="input-field" step="0.0001">
+                </div>
+
+                <div>
+                    <label class="text-muted" style="font-size: 0.85rem; display: block; margin-bottom: 8px;">fy (Y轴像素焦距)</label>
+                    <input type="number" id="fy_input" class="input-field" step="0.0001">
+                </div>
+            </div>
+
+            <!-- 光学中心 -->
+            <div class="config-section">
+                <h4><i class="fa-solid fa-crosshairs"></i> 光学中心 (Principal Point)</h4>
+
+                <div style="margin-bottom: 16px;">
+                    <label class="text-muted" style="font-size: 0.85rem; display: block; margin-bottom: 8px;">cx (光心 X偏移)</label>
+                    <input type="number" id="cx_input" class="input-field" step="0.1">
+                </div>
+
+                <div>
+                    <label class="text-muted" style="font-size: 0.85rem; display: block; margin-bottom: 8px;">cy (光心 Y偏移)</label>
+                    <input type="number" id="cy_input" class="input-field" step="0.1">
+                </div>
+            </div>
+        </div>
+
+        <!-- 倾角与高度 -->
+        <div class="config-section" style="margin-top: 24px;">
+            <h4><i class="fa-solid fa-arrows-up-down"></i> 外部环境参数</h4>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 24px;">
+                <div>
+                    <label class="text-muted" style="font-size: 0.85rem; display: block; margin-bottom: 8px;">相机安装高度 (米)</label>
+                    <input type="number" id="camera_height_input" class="input-field" step="0.1">
+                </div>
+                <div>
+                    <label class="text-muted" style="font-size: 0.85rem; display: block; margin-bottom: 8px;">俯仰角估计 (度)</label>
+                    <input type="number" id="pitch_angle_input" class="input-field" step="1">
+                </div>
+            </div>
+        </div>
+
+        <div style="margin-top: 32px; border-top: 1px solid var(--border-strong); padding-top: 24px; display: flex; justify-content: flex-end; gap: 16px;">
+            <button type="button" class="btn btn-secondary" style="background: rgba(255,255,255,0.05); color: var(--text-main); border: 1px solid var(--border-light); transition: all 0.2s;">
+                <i class="fa-solid fa-rotate-left"></i> 重置修改
+            </button>
+            <button type="submit" class="btn btn-primary" style="padding: 10px 24px; font-weight: 500; transition: all 0.2s; box-shadow: 0 4px 12px rgba(14, 165, 233, 0.2);">
+                <i class="fa-solid fa-floppy-disk"></i> 保存并应用配置
+            </button>
+        </div>
+    </form>
+</div>
+
+<style>
+    /* 优化输入框效果 */
+    .tech-card input[type=number] {
+        width: 100%;
+        background: rgba(15, 23, 42, 0.6);
+        border: 1px solid var(--border-light);
+        border-radius: 6px;
+        padding: 10px 12px;
+        color: var(--text-main);
+        font-family: 'Courier New', Courier, monospace;
+        font-size: 1.05rem;
+        transition: all 0.2s ease;
+    }
+    .tech-card input[type=number]:focus {
+        outline: none;
+        border-color: var(--primary-color);
+        box-shadow: 0 0 0 2px rgba(14, 165, 233, 0.2);
+        background: rgba(15, 23, 42, 0.9);
+    }
+    
+    .config-section {
+        background: rgba(15, 23, 42, 0.3);
+        padding: 24px;
+        border-radius: 8px;
+        border: 1px solid var(--border-light);
+        transition: all 0.3s ease;
+    }
+    .config-section:hover {
+        background: rgba(15, 23, 42, 0.5);
+        border-color: rgba(14, 165, 233, 0.3);
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+    }
+    
+    .config-section h4 {
+        font-size: 1.05rem;
+        margin-top: 0;
+        margin-bottom: 20px;
+        color: var(--text-main);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        border-bottom: 1px solid rgba(255,255,255,0.05);
+        padding-bottom: 12px;
+    }
+    .config-section h4 i {
+        color: var(--primary-color);
+    }
+
+    .btn-secondary:hover {
+        background: rgba(255,255,255,0.1) !important;
+    }
+
+    .btn-primary:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 6px 15px rgba(14, 165, 233, 0.4) !important;
+    }
+</style>
+
+<script>
+    document.addEventListener("DOMContentLoaded", () => {
+        loadConfig();
+    });
+
+    async function loadConfig() {
+        try {
+            const res = await fetch('/api/config_info');
+            const data = await res.json();
+            if (data.camera) {
+                document.getElementById('fx_input').value = data.camera.fx;
+                document.getElementById('fy_input').value = data.camera.fy;
+                document.getElementById('cx_input').value = data.camera.cx;
+                document.getElementById('cy_input').value = data.camera.cy;
+                document.getElementById('camera_height_input').value = data.camera.h;
+            }
+        } catch (e) {
+            console.error("Failed to load camera config", e);
+        }
+    }
+
+    // 绑定表单提交
+    const form = document.getElementById('cameraConfigForm');
+    const submitBtn = form.querySelector('button[type="submit"]');
+    
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const originalText = submitBtn.innerHTML;
+        submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 保存中...';
+        submitBtn.disabled = true;
+
+        const payload = {
+            fx: parseFloat(document.getElementById('fx_input').value),
+            fy: parseFloat(document.getElementById('fy_input').value),
+            cx: parseFloat(document.getElementById('cx_input').value),
+            cy: parseFloat(document.getElementById('cy_input').value),
+            h: parseFloat(document.getElementById('camera_height_input').value)
+        };
+
+        try {
+            const res = await fetch('/api/update_camera', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            if (data.success) {
+                submitBtn.innerHTML = '<i class="fa-solid fa-check"></i> 参数已保存并生效';
+                setTimeout(() => {
+                    submitBtn.innerHTML = originalText;
+                    submitBtn.disabled = false;
+                }, 2000);
+            } else {
+                alert('保存失败: ' + data.error);
+                submitBtn.innerHTML = originalText;
+                submitBtn.disabled = false;
+            }
+        } catch (err) {
+            console.error(err);
+            alert('网络或服务器异常');
+            submitBtn.innerHTML = originalText;
+            submitBtn.disabled = false;
+        }
+    });
+
+    // 恢复默认值按钮 (改为重新读取后端最新配置)
+    const resetBtn = form.querySelector('button[type="button"]');
+    resetBtn.addEventListener('click', () => {
+        loadConfig();
+        const originalText = resetBtn.innerHTML;
+        resetBtn.innerHTML = '<i class="fa-solid fa-rotate-right"></i> 已重新加载';
+        setTimeout(() => resetBtn.innerHTML = originalText, 1500);
+    });
+</script>
+{% endblock %}

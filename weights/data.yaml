@@ -1,0 +1,10 @@
+# Train and Val data path
+train: E:/ai训练时/玩具车/xiaomox/images/train
+val: E:/ai训练时/玩具车/xiaomox/images/val
+
+# Number of classes
+nc: 1
+
+# Class names
+names:
+  0: toy_car

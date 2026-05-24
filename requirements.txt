@@ -1,0 +1,10 @@
+numpy>=1.21
+opencv-python>=4.8
+ultralytics>=8.0
+Flask>=3.0
+Flask-Login>=0.6
+Flask-SQLAlchemy>=3.1
+pymysql>=1.1
+psutil>=5.9
+onnxruntime>=1.16
+cryptography>=41.0

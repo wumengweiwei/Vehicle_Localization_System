@@ -1,0 +1,218 @@
+{% extends "base.html" %}
+
+{% block title %}仪表盘{% endblock %}
+
+{% block content %}
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px;">
+    <div>
+        <h1>
+            {% if request.args.get('mode') == 'video' %}
+            🎥 视频流分析
+            {% else %}
+            📸 图像检测分析
+            {% endif %}
+        </h1>
+        <p class="text-muted">欢迎使用下一代车辆定位系统。</p>
+    </div>
+
+    <!-- 模型选择器 -->
+    <div style="display: flex; gap: 10px; align-items: center;">
+        <span class="text-muted" style="font-size: 0.9em;">检测模型:</span>
+        <select id="modelSelect" class="input-field" style="width: 200px; margin-bottom: 0;">
+            <option value="" disabled selected>加载中...</option>
+        </select>
+    </div>
+</div>
+
+<!-- ================= IMAGE MODE ================= -->
+{% if request.args.get('mode', 'image') == 'image' %}
+<div id="tab-image" class="tab-content">
+    <div class="dashboard-grid">
+        <div class="glass-card">
+            <h3>📤 图像上传</h3>
+            <p class="text-muted" style="margin-bottom: 20px;">上传单张图片进行检测。</p>
+            <form id="uploadForm" enctype="multipart/form-data">
+                <input type="file" name="file" id="fileInput" class="input-field" accept=".jpg,.jpeg,.png">
+                <button type="submit" class="btn btn-primary" id="uploadBtn">开始分析</button>
+            </form>
+            <div id="uploadStatus" style="margin-top: 15px; font-size: 0.9em;"></div>
+        </div>
+
+        <div class="glass-card">
+            <h3>📊 状态</h3>
+            <p class="text-muted">等待上传...</p>
+        </div>
+    </div>
+
+    <div class="glass-card" style="margin-top: 30px; display: none;" id="resultSection">
+        <h3>🔍 分析结果 (分屏显示)</h3>
+        <div style="display: flex; gap: 20px; flex-wrap: wrap; margin-top: 20px;">
+            <!-- 左侧：图像 -->
+            <div style="flex: 2; min-width: 300px;">
+                <img id="resultImage" src=""
+                    style="width: 100%; border-radius: 8px; border: 1px solid var(--border-color);">
+            </div>
+            <!-- 右侧：数据 -->
+            <div style="flex: 1; min-width: 250px;">
+                <div class="text-muted" style="margin-bottom: 10px;">检测数据</div>
+                <div id="detectionData"
+                    style="background: rgba(0,0,0,0.3); padding: 15px; border-radius: 8px; max-height: 400px; overflow-y: auto; font-family: monospace; font-size: 0.9em;">
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- ================= VIDEO MODE ================= -->
+{% if request.args.get('mode') == 'video' %}
+<div id="tab-video" class="tab-content">
+    <div class="glass-card">
+        <h3>🎥 实时视频流处理</h3>
+        <p class="text-muted" style="margin-bottom: 20px;">上传视频，服务器将实时流式返回处理结果 (MJPEG)。</p>
+
+        <form id="videoForm" enctype="multipart/form-data">
+            <input type="file" name="file" id="videoInput" class="input-field" accept=".mp4,.avi,.mov">
+            <button type="submit" class="btn btn-primary" id="videoBtn">开始播放</button>
+        </form>
+    </div>
+
+    <div class="glass-card" style="margin-top: 20px; display: none;" id="videoPlayerSection">
+        <h3>📺 实时预览</h3>
+        <div style="margin-top: 15px; text-align: center; background: black; border-radius: 8px; overflow: hidden;">
+            <!-- MJPEG Stream Source -->
+            <img id="videoStream" src="" style="max-width: 100%; max-height: 600px;">
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<script>
+    // --- Model Management ---
+    async function loadModels() {
+        try {
+            const res = await fetch('/api/models');
+            const models = await res.json();
+            const select = document.getElementById('modelSelect');
+            select.innerHTML = '<option value="" disabled selected>选择模型...</option>';
+            models.forEach(m => {
+                const opt = document.createElement('option');
+                opt.value = m;
+                opt.innerText = m;
+                select.appendChild(opt);
+            });
+
+            // Add change listener
+            select.addEventListener('change', async (e) => {
+                const modelName = e.target.value;
+                if (!modelName) return;
+
+                if (!confirm(`确认切换到模型: ${modelName}?`)) return;
+
+                try {
+                    const r = await fetch('/api/switch_model', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ model_name: modelName })
+                    });
+                    const data = await r.json();
+                    if (r.ok) alert('模型切换成功');
+                    else alert('切换失败: ' + data.error);
+                } catch (err) {
+                    alert('请求错误');
+                }
+            });
+
+        } catch (e) {
+            console.error('Failed to load models', e);
+            document.getElementById('modelSelect').innerHTML = '<option>加载失败</option>';
+        }
+    }
+    loadModels();
+
+    // --- Image Upload Logic (Only if in image mode) ---
+    const uploadForm = document.getElementById('uploadForm');
+    if (uploadForm) {
+        uploadForm.addEventListener('submit', async function (e) {
+            e.preventDefault();
+            const fileInput = document.getElementById('fileInput');
+            const statusDiv = document.getElementById('uploadStatus');
+            const btn = document.getElementById('uploadBtn');
+
+            if (!fileInput.files[0]) { alert('请先选择文件'); return; }
+
+            const formData = new FormData();
+            formData.append('file', fileInput.files[0]);
+
+            btn.disabled = true; btn.innerText = '分析中...';
+            statusDiv.innerText = '正在分析...';
+
+            try {
+                const response = await fetch("{{ url_for('main.upload_file') }}", {
+                    method: 'POST', body: formData
+                });
+                const data = await response.json();
+
+                if (response.ok) {
+                    statusDiv.innerText = '完成';
+                    document.getElementById('resultSection').style.display = 'block';
+                    document.getElementById('resultImage').src = "data:image/jpeg;base64," + data.result_image_b64;
+
+                    let html = '';
+                    if (data.detections && data.detections.length > 0) {
+                        data.detections.forEach(d => {
+                            const color = d.is_warning ? '#ef4444' : '#10b981';
+                            html += `<div style="margin-bottom: 10px; border-bottom: 1px solid #333; padding-bottom: 5px;">
+                            <strong style="color: ${color}">${d.class_name}</strong> (conf: ${d.confidence.toFixed(2)})<br>
+                            Dist (Z): <strong>${d.z.toFixed(2)}m</strong><br>
+                            Lat (X): ${d.x.toFixed(2)}m<br>
+                        </div>`;
+                        });
+                    } else { html = '未检测到目标'; }
+                    document.getElementById('detectionData').innerHTML = html;
+                } else {
+                    alert('Error: ' + data.error);
+                }
+            } catch (err) {
+                console.error(err); alert('请求失败');
+            } finally {
+                btn.disabled = false; btn.innerText = '开始分析';
+            }
+        });
+    }
+
+    // --- Video Upload Logic (Only if in video mode) ---
+    const videoForm = document.getElementById('videoForm');
+    if (videoForm) {
+        videoForm.addEventListener('submit', async function (e) {
+            e.preventDefault();
+            const fileInput = document.getElementById('videoInput');
+            const btn = document.getElementById('videoBtn');
+
+            if (!fileInput.files[0]) { alert('请先选择视频'); return; }
+
+            const formData = new FormData();
+            formData.append('file', fileInput.files[0]);
+
+            btn.disabled = true; btn.innerText = '准备播放...';
+
+            try {
+                const response = await fetch("/upload_video", { method: 'POST', body: formData });
+                const data = await response.json();
+
+                if (response.ok && data.video_feed_url) {
+                    document.getElementById('videoPlayerSection').style.display = 'block';
+                    // Set src to the feed URL with a timestamp to force reload
+                    document.getElementById('videoStream').src = data.video_feed_url + "?t=" + new Date().getTime();
+                } else {
+                    alert('视频加载失败: ' + (data.error || 'Unknown error'));
+                }
+            } catch (err) {
+                console.error(err); alert('视频请求错误');
+            } finally {
+                btn.disabled = false; btn.innerText = '开始播放';
+            }
+        });
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,283 @@
+{% extends "base.html" %}
+
+{% block title %}统计可视化{% endblock %}
+{% block breadcrumb %}数据查询 / 统计图表{% endblock %}
+{% block page_title %}数据图表分类统计{% endblock %}
+{% block page_subtitle %}查看系统中产生的所有检测数据的分布与趋势。{% endblock %}
+
+{% block content %}
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+
+<div class="tech-card" style="margin-bottom: 24px; padding: 12px 20px;">
+    <div style="display: flex; gap: 16px; align-items: center; justify-content: space-between;">
+        <div style="display: flex; align-items: center; gap: 10px;">
+            <strong style="color: var(--text-main);"><i class="fa-solid fa-gauge-high"></i> 散点图渲染性能优化</strong>
+        </div>
+        <select class="input-field" id="limitFilter" style="width: 250px; margin-bottom: 0;" onchange="loadStatsData(this.value)">
+            <option value="500">性能优先: 均匀抽取 500 点</option>
+            <option value="1500" selected>均衡模式: 均匀抽取 1500 点</option>
+            <option value="5000">画质优先: 均匀抽取 5000 点</option>
+            <option value="0">全部渲染 (可能导致严重卡顿)</option>
+        </select>
+    </div>
+</div>
+
+<div class="dashboard-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 24px;">
+    <div class="tech-card" style="display: flex; flex-direction: column;">
+        <h3><i class="fa-solid fa-chart-pie"></i> 发现车辆类别的整体占比</h3>
+        <div id="pieChart" style="width: 100%; height: 350px; margin-top: 16px;"></div>
+    </div>
+
+    <div class="tech-card" style="display: flex; flex-direction: column;">
+        <h3><i class="fa-solid fa-chart-line"></i> 最近一周每日测距记录数走势</h3>
+        <div id="lineChart" style="width: 100%; height: 350px; margin-top: 16px;"></div>
+    </div>
+
+    <!-- 新增加的第三个图表：距离分布区间柱状图 -->
+    <div class="tech-card" style="display: flex; flex-direction: column;">
+        <h3><i class="fa-solid fa-chart-column"></i> 目标纵向测距分布频次</h3>
+        <div id="barChart" style="width: 100%; height: 350px; margin-top: 16px;"></div>
+    </div>
+
+    <div class="tech-card" style="grid-column: 1 / -1; display: flex; flex-direction: column; overflow: hidden;">
+        <h3><i class="fa-solid fa-satellite-dish"></i> 各车辆出现的横纵坐标散点分布图</h3>
+        <div id="scatterChart" style="width: 100%; height: 400px; margin-top: 16px;"></div>
+    </div>
+</div>
+
+<script>
+    // 统一主题色设置
+    const textColor = '#94a3b8';
+    const splitLineColor = 'rgba(14, 165, 233, 0.1)';
+    const tooltipBg = 'rgba(10, 18, 35, 0.9)';
+    const tooltipBorder = 'rgba(14, 165, 233, 0.5)';
+
+    // 初始化图表实例
+    var pieChart = echarts.init(document.getElementById('pieChart'));
+    var lineChart = echarts.init(document.getElementById('lineChart'));
+    var barChart = echarts.init(document.getElementById('barChart'));
+    var scatterChart = echarts.init(document.getElementById('scatterChart'));
+
+    // 全局基础主题色系定义
+    const colorPalette = ['#0ea5e9', '#8b5cf6', '#f43f5e', '#10b981', '#f59e0b', '#64748b'];
+
+    // 定义初始空配置 (Loading...
+    pieChart.setOption({
+        title: { text: "数据加载中...", textStyle: { color: 'var(--text-muted)' }, left: 'center', top: 'center' }
+    });
+    lineChart.setOption({
+        title: { text: "数据加载中...", textStyle: { color: 'var(--text-muted)' }, left: 'center', top: 'center' }
+    });
+    barChart.setOption({
+        title: { text: "数据加载中...", textStyle: { color: 'var(--text-muted)' }, left: 'center', top: 'center' }
+    });
+    scatterChart.setOption({
+        title: { text: "数据加载中...", textStyle: { color: 'var(--text-muted)' }, left: 'center', top: 'center' }
+    });
+
+    function loadStatsData(limit = 1500) {
+        // 拉取后端真实数据
+        fetch('/api/stats?limit=' + limit)
+            .then(res => res.json())
+            .then(data => {
+                // ================= 饼图：目标频率 =================
+                var pieOption = {
+                    color: colorPalette,
+                    tooltip: {
+                        trigger: 'item',
+                        backgroundColor: 'rgba(15, 23, 42, 0.9)',
+                        borderColor: 'rgba(255,255,255,0.1)',
+                        textStyle: { color: '#e2e8f0' }
+                    },
+                    toolbox: {
+                        feature: {
+                            saveAsImage: { name: '车辆类别整体占比', title: '保存为图片', iconStyle: { borderColor: 'var(--text-muted)' } }
+                        }
+                    },
+                    legend: {
+                        bottom: '2%',
+                        left: 'center',
+                        orient: 'horizontal',
+                        icon: 'circle',
+                        itemWidth: 10,
+                        itemHeight: 10,
+                        itemGap: 16,
+                        textStyle: { color: '#94a3b8', fontSize: 12 }
+                    },
+                    series: [
+                        {
+                            name: '目标类别',
+                            type: 'pie',
+                            radius: ['35%', '65%'],
+                            center: ['50%', '45%'],
+                            avoidLabelOverlap: false,
+                            itemStyle: {
+                                borderRadius: 10,
+                                borderColor: 'transparent',
+                                borderWidth: 2
+                            },
+                            label: {
+                                show: false,
+                                position: 'center'
+                            },
+                            emphasis: {
+                                label: {
+                                    show: true,
+                                    fontSize: 20,
+                                    fontWeight: 'bold',
+                                    color: '#e2e8f0'
+                                }
+                            },
+                            labelLine: {
+                                show: false
+                            },
+                            data: data.pie_data
+                        }
+                    ]
+                };
+                pieChart.setOption(pieOption);
+
+                // ================= 散点图: 空间分布 =================
+                // 数据整理：将根据 class_name 分入不同 series
+                const classes = Array.from(new Set(data.scatter_data.map(item => item[2])));
+                const seriesList = classes.map(clsName => {
+                    return {
+                        name: clsName,
+                        type: 'scatter',
+                        symbolSize: function (d) { return Math.max(5, 12 - d[1] / 10); }, // 减弱近大远小以提升性能
+                        itemStyle: {
+                            opacity: 0.8 // 移除 shadow 阴影等渲染杀手选项
+                        },
+                        data: data.scatter_data.filter(item => item[2] === clsName).map(item => [item[0], item[1]])
+                    }
+                });
+
+            var scatterOption = {
+                color: colorPalette,
+                tooltip: {
+                    trigger: 'item',
+                    backgroundColor: 'rgba(15, 23, 42, 0.9)',
+                    borderColor: 'rgba(255,255,255,0.1)',
+                    textStyle: { color: '#e2e8f0' }
+                },
+                legend: {
+                    top: '2%',
+                    left: 'center',
+                    orient: 'horizontal',
+                    icon: 'circle',
+                    itemWidth: 10,
+                    itemHeight: 10,
+                    itemGap: 20,
+                    textStyle: { color: '#94a3b8', fontSize: 12 }
+                },
+                xAxis: {
+                    name: '横向偏移 X (m)',
+                    nameTextStyle: { color: 'var(--text-muted)' },
+                    splitLine: { show: false },
+                    axisLabel: { color: 'var(--text-muted)' }
+                },
+                yAxis: {
+                    name: '纵向深度 Z (m)',
+                    nameTextStyle: { color: 'var(--text-muted)' },
+                    splitLine: { lineStyle: { color: 'rgba(255,255,255,0.05)' } },
+                    axisLabel: { color: 'var(--text-muted)' },
+                    scale: true
+                },
+                series: seriesList.length > 0 ? seriesList : [{ type: 'scatter', data: [] }]
+            };
+            scatterChart.setOption(scatterOption);
+            // ================= 图表2：折线图 =================
+            lineChart.setOption({
+                grid: { left: '3%', right: '4%', bottom: '3%', top: '15%', containLabel: true },
+                tooltip: {
+                    trigger: 'axis',
+                    backgroundColor: tooltipBg, borderColor: tooltipBorder, textStyle: { color: '#fff' }
+                },
+                toolbox: {
+                    feature: {
+                        saveAsImage: { name: '每日测距走势', title: '保存为图片', iconStyle: { borderColor: 'var(--text-muted)' } }
+                    }
+                },
+                xAxis: {
+                    type: 'category',
+                    data: data.line_data.xAxis,
+                    axisLabel: { color: textColor }
+                },
+                yAxis: {
+                    type: 'value',
+                    splitLine: { lineStyle: { color: splitLineColor } },
+                    axisLabel: { color: textColor }
+                },
+                series: [{
+                    data: data.line_data.series,
+                    type: 'line',
+                    smooth: true,
+                    areaStyle: {
+                        color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                            { offset: 0, color: 'rgba(14, 165, 233, 0.5)' },
+                            { offset: 1, color: 'rgba(14, 165, 233, 0.01)' }
+                        ])
+                    },
+                    lineStyle: { color: '#0ea5e9', width: 3 },
+                    itemStyle: { color: '#00f0ff' }
+                }]
+            });
+            
+            // ================= 图表3：目标距离分布频次 (柱状图) =================
+            const distBands = {"0-5m": 0, "5-10m": 0, "10-20m": 0, "20m+": 0};
+            data.scatter_data.forEach(item => {
+                let z = item[1]; // z_dist
+                if (z <= 5) distBands["0-5m"]++;
+                else if (z <= 10) distBands["5-10m"]++;
+                else if (z <= 20) distBands["10-20m"]++;
+                else distBands["20m+"]++;
+            });
+
+            barChart.setOption({
+                tooltip: { trigger: 'axis', backgroundColor: tooltipBg, borderColor: tooltipBorder, textStyle: { color: '#fff' } },
+                toolbox: {
+                    feature: { saveAsImage: { name: '测距分布', title: '保存为图片', iconStyle: { borderColor: 'var(--text-muted)' } } }
+                },
+                grid: { left: '5%', right: '5%', bottom: '5%', top: '15%', containLabel: true },
+                xAxis: { type: 'category', data: Object.keys(distBands), axisLabel: { color: textColor } },
+                yAxis: { type: 'value', splitLine: { lineStyle: { color: splitLineColor } }, axisLabel: { color: textColor } },
+                series: [{
+                    data: Object.values(distBands),
+                    type: 'bar',
+                    barWidth: '50%',
+                    itemStyle: { 
+                        color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                            { offset: 0, color: '#10b981' },
+                            { offset: 1, color: 'rgba(16, 185, 129, 0.1)' }
+                        ]),
+                        borderRadius: [6, 6, 0, 0] 
+                    }
+                }]
+            });
+            
+            // 强制重新计算宽度（修复 Grid 容器初始宽度测量错误的 bug）
+            setTimeout(() => {
+                if (pieChart) pieChart.resize();
+                if (lineChart) lineChart.resize();
+                if (barChart) barChart.resize();
+                if (scatterChart) scatterChart.resize();
+            }, 50);
+            
+        })
+        .catch(err => {
+            console.error(err);
+        });
+    }
+
+    // 初始化时加载一次
+    loadStatsData(1500);
+
+    // 窗口Resize同步
+    window.addEventListener('resize', function () {
+        if(pieChart) pieChart.resize();
+        if(lineChart) lineChart.resize();
+        if(barChart) barChart.resize();
+        if(scatterChart) scatterChart.resize();
+    });
+</script>
+{% endblock %}
