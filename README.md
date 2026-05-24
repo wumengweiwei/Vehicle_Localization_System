@@ -39,7 +39,98 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-如果使用 GPU 推理，请根据自己的 CUDA 版本额外安装对应版本的 PyTorch。
+## GPU 推理环境安装
+
+如果只想先跑通系统，可以跳过本节，直接使用 CPU 推理。CPU 推理速度会慢一些，但安装最简单。
+
+如果希望使用 NVIDIA GPU 加速，请按下面步骤配置。
+
+### 1. 检查显卡驱动
+
+在 PowerShell 中运行：
+
+```powershell
+nvidia-smi
+```
+
+如果能看到显卡型号、驱动版本和 CUDA Version，说明 NVIDIA 驱动可用。
+
+示例输出里可能会看到类似：
+
+```text
+CUDA Version: 12.4
+```
+
+这里的 CUDA Version 表示当前驱动最高支持的 CUDA 运行版本，不一定要求你本机单独安装 CUDA Toolkit。
+
+### 2. 选择 PyTorch 版本
+
+推荐优先安装 PyTorch 官方提供的 CUDA 12.1 版本，兼容性通常较好：
+
+```powershell
+pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu121
+```
+
+如果你的驱动较新，也可以安装 CUDA 12.4 版本：
+
+```powershell
+pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu124
+```
+
+如果没有 NVIDIA 显卡，或者 GPU 环境配置失败，可以安装 CPU 版：
+
+```powershell
+pip install torch torchvision torchaudio
+```
+
+### 3. 验证 PyTorch 是否识别 GPU
+
+安装完成后运行：
+
+```powershell
+python -c "import torch; print(torch.__version__); print(torch.cuda.is_available()); print(torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'CPU only')"
+```
+
+如果输出中第二行是：
+
+```text
+True
+```
+
+说明 PyTorch 已经可以使用 GPU。
+
+### 4. 安装 YOLOPv2 GPU 推理依赖
+
+项目中的 YOLOPv2 ONNX 模型可使用 `onnxruntime-gpu` 加速：
+
+```powershell
+pip uninstall -y onnxruntime
+pip install onnxruntime-gpu
+```
+
+如果 `onnxruntime-gpu` 安装或加载失败，可以先使用 CPU 版：
+
+```powershell
+pip install onnxruntime
+```
+
+### 5. 常见问题
+
+如果 `torch.cuda.is_available()` 是 `False`：
+
+- 确认电脑是 NVIDIA 显卡，不是仅 Intel/AMD 核显。
+- 更新 NVIDIA 显卡驱动。
+- 重新安装与驱动兼容的 PyTorch CUDA 版本。
+- 安装后重启 PowerShell 或重启电脑。
+
+如果启动项目时报 CUDA、cuDNN、onnxruntime 相关错误：
+
+- 先在 `.env` 中设置 `USE_YOLOP=False`，关闭 YOLOPv2 辅助感知，确认主流程能跑通。
+- 再单独排查 `onnxruntime-gpu` 环境。
+
+```text
+USE_YOLOP=False
+```
 
 ## 配置环境变量
 
